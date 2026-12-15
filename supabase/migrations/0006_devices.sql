@@ -14,7 +14,8 @@ create index devices_household_idx on devices(household_id);
 
 alter table devices enable row level security;
 create policy devices_select on devices for select to authenticated using (is_member(household_id));
--- 열쇠 해시는 내주지 않는다
+-- 열쇠 해시는 내주지 않는다 (기본 권한이 남아 있는 프로젝트 대비 먼저 모두 회수)
+revoke all on devices from anon, authenticated;
 grant select (id, household_id, user_id, name, created_at, last_seen_at, revoked_at) on devices to authenticated;
 
 -- 원문 저장 (내부용): 같은 내용이 같은 분에 다시 오면 기존 id
