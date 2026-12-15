@@ -116,3 +116,17 @@ test('transactions can be soft-cancelled', async () => {
     `insert into transactions (household_id, occurred_at, amount, type, cancelled_at) values ($1, now(), 1000, 'expense', now()) returning cancelled_at`, [hid]))
   expect(r.rows[0].cancelled_at).toBeTruthy()
 })
+
+test('migration seeds one card per issuer for households that existed before it', async () => {
+  const fresh = await createTestDb()
+  const u = await fresh.newUser()
+  // 0005 이전에 만든 장부가 있다고 보고 시드 구문을 다시 실행
+  const h = (await fresh.asUser(u, (q) => q<{ id: string }>(`select create_household('집', '나') as id`))).rows[0].id
+  const sql = (await import('node:fs')).readFileSync('supabase/migrations/0005_notifications.sql', 'utf8')
+  await fresh.db.exec(sql.slice(sql.indexOf('-- 기존 가계부마다')))
+  await fresh.db.exec(sql.slice(sql.indexOf('-- 기존 가계부마다')))
+  const r = await fresh.db.query<{ issuer: string; owner_id: string | null }>(`select issuer, owner_id from cards where household_id = $1 order by issuer`, [h])
+  expect(r.rows).toEqual([
+    { issuer: 'kb', owner_id: null }, { issuer: 'lotte', owner_id: null }, { issuer: 'nh', owner_id: null }, { issuer: 'samsung', owner_id: null },
+  ])
+})

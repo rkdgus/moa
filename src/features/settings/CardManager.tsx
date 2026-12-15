@@ -33,7 +33,7 @@ export default function CardManager() {
           <li key={c.id} className="flex items-center gap-2 py-2 text-sm">
             <span className="flex-1">
               {[ISSUER_NAMES[c.issuer], c.last4, c.nickname].filter(Boolean).join(' · ')}
-              <span className="ml-1 text-gray-400">({memberName(members, c.owner_id)})</span>
+              <span className="ml-1 text-gray-400">({c.owner_id ? memberName(members, c.owner_id) : "공용 · 알림 받은 사람으로 기록"})</span>
             </span>
             <button type="button" className="text-red-600" onClick={() => confirm('이 카드를 삭제할까요? 기존 내역은 그대로 남아요.') && run(() => deleteCard(c.id))}>삭제</button>
           </li>

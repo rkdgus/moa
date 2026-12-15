@@ -32,3 +32,10 @@ test('rejects last4 that is not 4 digits', async () => {
   await userEvent.type(screen.getByLabelText('끝 4자리'), '12a')
   expect(screen.getByRole('button', { name: '카드 추가' })).toBeDisabled()
 })
+
+test('card without owner is shown as shared', async () => {
+  const mod = await import('../../data/cards')
+  vi.spyOn(mod, 'useCards').mockReturnValue({ data: [{ id: 'c2', household_id: 'h1', owner_id: null, issuer: 'nh', last4: null, nickname: '농협카드' }] } as never)
+  renderWithApp(<CardManager />)
+  expect(screen.getByText('(공용 · 알림 받은 사람으로 기록)')).toBeInTheDocument()
+})

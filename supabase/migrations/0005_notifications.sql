@@ -143,3 +143,10 @@ revoke execute on function ingest_notification(uuid, text, text, text, timestamp
 revoke execute on function claim_notifications(uuid, int) from public, anon;
 grant execute on function ingest_notification(uuid, text, text, text, timestamptz) to authenticated;
 grant execute on function claim_notifications(uuid, int) to authenticated;
+
+-- 기존 가계부마다 카드사별 카드 1장씩 기본 등록 (주인 없음 = 알림 받은 사람으로 기록)
+insert into cards (household_id, issuer, nickname)
+select h.id, c.issuer, c.nickname
+from households h
+cross join (values ('samsung', '삼성카드'), ('lotte', '롯데카드'), ('kb', '국민카드'), ('nh', '농협카드')) as c(issuer, nickname)
+where not exists (select 1 from cards x where x.household_id = h.id and x.issuer = c.issuer);
