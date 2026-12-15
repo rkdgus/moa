@@ -4,6 +4,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 보내기 전 알림 대기열. 알림 하나가 파일 하나이고, 파일 이름 순서가 받은 순서다.
@@ -14,8 +15,8 @@ class NotificationQueue(private val dir: File, private val maxItems: Int = 500) 
 
     @Synchronized
     fun add(n: CapturedNotification) {
-        // 시각이 순서를 정하고, UUID가 같은 밀리초의 충돌을 막는다
-        val id = "%019d-%s".format(System.currentTimeMillis(), UUID.randomUUID())
+        // 시각 + 프로세스 전체 순번이 순서를 정하고, UUID가 인스턴스 사이 충돌을 막는다
+        val id = "%019d-%012d-%s".format(System.currentTimeMillis(), SEQ.incrementAndGet(), UUID.randomUUID())
         val tmp = File(dir, "$id.tmp")
         DataOutputStream(tmp.outputStream().buffered()).use { out ->
             out.writeUTF(n.packageName); out.writeUTF(n.title); out.writeUTF(n.body); out.writeLong(n.postedAtMillis)
@@ -41,4 +42,8 @@ class NotificationQueue(private val dir: File, private val maxItems: Int = 500) 
     fun size(): Int = files().size
 
     private fun files(): List<File> = (dir.listFiles { f -> f.name.endsWith(".n") } ?: emptyArray()).sortedBy { it.name }
+
+    private companion object {
+        val SEQ = AtomicLong(0)
+    }
 }
