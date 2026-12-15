@@ -88,3 +88,17 @@ test('failed parse becomes unparsed pending with raw text', () => {
 test('ignored stays ignored', () => {
   expect(decide({ kind: 'ignored', reason: 'x' }, raw, [])).toEqual({ action: 'ignore' })
 })
+
+// --- 검토 지적 재현 ---
+test('second channel of the same cancel is a duplicate, not a refund', () => {
+  expect(decide(p({ kind: 'cancel' }), raw, [ex({ id: 'orig', cancelled: true })])).toEqual({ action: 'duplicate', txId: 'orig' })
+})
+
+test('cancel only targets notification rows not yet cancelled, preferring live ones', () => {
+  expect(decide(p({ kind: 'cancel' }), raw, [ex({ id: 'old', cancelled: true }), ex({ id: 'live' })])).toEqual({ action: 'cancel', txIds: ['live'], planId: null })
+})
+
+test('foreign cancel matches original amount', () => {
+  const recent = [ex({ id: 'a', amount: null, originalAmount: 9.99, merchant: 'NETFLIX' }), ex({ id: 'b', amount: null, originalAmount: 15.99, merchant: 'NETFLIX' })]
+  expect(decide(p({ kind: 'cancel', amount: null, currency: 'USD', originalAmount: 15.99, merchant: 'NETFLIX' }), raw, recent)).toEqual({ action: 'cancel', txIds: ['b'], planId: null })
+})

@@ -78,3 +78,30 @@ test('card app marketing push is ignored', () => {
 test('payment notification without amount fails', () => {
   expect(parseNotification(raw({ packageName: 'kr.co.samsungcard.mpocket', body: '삼성카드 승인 안내. 자세한 내용은 앱에서 확인하세요' }))).toMatchObject({ kind: 'failed', issuer: 'samsung' })
 })
+
+// --- 검토 지적 재현 ---
+test('declined / statement / thank-you messages are not payments', () => {
+  for (const body of [
+    '[KB국민카드] 승인거절 잔액부족 12/15 14:30 12,000원 스타벅스',
+    '[삼성카드] 12월 결제예정금액은 523,000원 입니다. 결제일 12/25',
+    '[롯데카드] 결제 감사합니다 5,000원',
+  ]) expect(parseNotification(raw({ body })).kind, body).toBe('ignored')
+})
+
+test('KakaoTalk needs the card company as sender title', () => {
+  expect(parseNotification(raw({ packageName: 'com.kakao.talk', title: '친구', body: '삼성카드로 결제 승인 30,000원 됐어' })).kind).toBe('ignored')
+})
+
+test('foreign amount ignores running totals and limits', () => {
+  expect(parseNotification(raw({ body: 'KB국민카드1234승인 USD 12.50 12/15 09:00 AMAZON 누적:345,000원' }))).toMatchObject({ amount: null, currency: 'USD', originalAmount: 12.5 })
+  expect(parseNotification(raw({ body: 'KB국민카드1234승인 USD 12.99 12/15 09:00 NETFLIX 잔여한도 1,000,000원' }))).toMatchObject({ amount: null, originalAmount: 12.99 })
+  expect(parseNotification(raw({ body: 'KB국민카드1234승인 USD 10.00(13,500원) 12/15 09:00 APPLE' }))).toMatchObject({ amount: 13500, currency: 'USD', originalAmount: 10 })
+})
+
+test('merchant excludes amount and installment when date comes first', () => {
+  expect(parseNotification(raw({ packageName: 'com.lcacApp', body: '롯데카드 승인 12/15 14:30 12,000원 일시불 스타벅스' }))).toMatchObject({ merchant: '스타벅스', amount: 12000 })
+})
+
+test('issuer detected from card app package name', () => {
+  expect(parseNotification(raw({ packageName: 'com.kbcard.cxh.appcard', title: 'KB Pay', body: '승인 12,000원 일시불 12/15 14:30 스타벅스' }))).toMatchObject({ kind: 'approval', issuer: 'kb' })
+})

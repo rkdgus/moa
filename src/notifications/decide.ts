@@ -11,6 +11,10 @@ export interface ExistingTx {
   occurredAt: string
   approvalNo: string | null
   installmentPlanId: string | null
+  /** 이미 취소 처리된 내역 */
+  cancelled?: boolean
+  /** 외화 결제의 원래 금액 */
+  originalAmount?: number | null
 }
 
 export interface NewNotificationTx {
@@ -77,17 +81,24 @@ export function decide(parsed: ParseResult, raw: RawNotification, recent: Existi
   const totalOf = (e: ExistingTx) => (e.installmentPlanId ? opts.planTotals?.[e.installmentPlanId] ?? null : e.amount)
   const at = new Date(parsed.approvedAt).getTime()
 
+  // 금액 비교: 원화가 있으면 원화(할부는 총액), 외화만 있으면 원래 금액
+  const sameAmount = (e: ExistingTx) =>
+    parsed.amount !== null ? totalOf(e) === parsed.amount : e.amount === null && e.originalAmount === parsed.originalAmount
+
   if (parsed.kind === 'cancel') {
     const matches = recent
-      .filter((e) => sameCard(parsed.issuer, parsed.last4, e) && totalOf(e) === parsed.amount && e.merchant && sameMerchant(e.merchant, parsed.merchant))
+      .filter((e) => sameCard(parsed.issuer, parsed.last4, e) && sameAmount(e) && !!e.merchant && sameMerchant(e.merchant, parsed.merchant))
       .filter((e) => {
         const t = new Date(e.occurredAt).getTime()
         return t <= at + DUPLICATE_WINDOW_MS && t >= at - CANCEL_LOOKBACK_MS
       })
-    const plan = matches.find((e) => e.installmentPlanId)
+      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+    const live = matches.filter((e) => !e.cancelled)
+    const plan = live.find((e) => e.installmentPlanId)
     if (plan) return { action: 'cancel', txIds: [], planId: plan.installmentPlanId }
-    const latest = matches.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0]
-    if (latest) return { action: 'cancel', txIds: [latest.id], planId: null }
+    if (live[0]) return { action: 'cancel', txIds: [live[0].id], planId: null }
+    // 같은 취소가 다른 채널로 이미 처리됨
+    if (matches[0]) return { action: 'duplicate', txId: matches[0].id }
     return {
       action: 'createRefund',
       tx: base({ occurredAt: parsed.approvedAt, amount: parsed.amount, type: 'income', merchant: parsed.merchant || null, memo: `카드 취소 환불: ${parsed.merchant}`, approvalNo: parsed.approvalNo }),
@@ -98,9 +109,8 @@ export function decide(parsed: ParseResult, raw: RawNotification, recent: Existi
   const dup = recent.find((e) => {
     if (!sameCard(parsed.issuer, parsed.last4, e)) return false
     if (parsed.approvalNo && e.approvalNo) return parsed.approvalNo === e.approvalNo
-    const sameAmount = parsed.amount === null ? e.amount === null : totalOf(e) === parsed.amount
     return (
-      sameAmount &&
+      sameAmount(e) &&
       !!e.merchant && sameMerchant(e.merchant, parsed.merchant) &&
       Math.abs(new Date(e.occurredAt).getTime() - at) <= DUPLICATE_WINDOW_MS
     )

@@ -52,8 +52,9 @@ export interface ProcessorDeps {
   merchantRules(householdId: string): Promise<Map<string, string>>
   insertPlan(plan: PlanInsert): Promise<string>
   insertTxs(rows: TxInsert[]): Promise<string[]>
-  deleteTxs(ids: string[]): Promise<void>
-  /** 계획의 미래 회차 삭제 + cancelled_at 기록 */
+  /** 내역을 지우지 않고 취소 표시 (합계·목록에서 빠진다) */
+  cancelTxs(ids: string[], nowIso: string): Promise<void>
+  /** 할부 계획과 모든 회차에 취소 표시 */
   cancelPlan(planId: string, nowIso: string): Promise<void>
   markRaw(id: string, mark: RawMark): Promise<void>
 }
@@ -114,6 +115,7 @@ export async function processNotifications(householdId: string, deps: ProcessorD
         recent.push({
           id, cardIssuer: row.card_issuer, last4: row.card_last4, amount: row.amount, merchant: row.merchant,
           occurredAt: row.occurred_at, approvalNo: row.approval_no, installmentPlanId: row.installment_plan_id,
+          cancelled: false, originalAmount: row.original_amount,
         })
 
       switch (d.action) {
@@ -147,10 +149,10 @@ export async function processNotifications(householdId: string, deps: ProcessorD
           break
         }
         case 'cancel': {
-          if (d.txIds.length) await deps.deleteTxs(d.txIds)
+          if (d.txIds.length) await deps.cancelTxs(d.txIds, now)
           if (d.planId) await deps.cancelPlan(d.planId, now)
-          for (let i = recent.length - 1; i >= 0; i--) {
-            if (d.txIds.includes(recent[i].id) || (d.planId && recent[i].installmentPlanId === d.planId)) recent.splice(i, 1)
+          for (const e of recent) {
+            if (d.txIds.includes(e.id) || (d.planId && e.installmentPlanId === d.planId)) e.cancelled = true
           }
           await deps.markRaw(raw.id, { status: 'parsed' })
           break
@@ -178,14 +180,15 @@ export const supabaseDeps: ProcessorDeps = {
   },
   async recentTxs(householdId, sinceIso) {
     const rows = check(await supabase.from('transactions')
-      .select('id, card_issuer, card_last4, amount, merchant, occurred_at, approval_no, installment_plan_id')
-      .eq('household_id', householdId).in('source', ['notification', 'excel']).gte('occurred_at', sinceIso)) as unknown as Array<{
+      .select('id, card_issuer, card_last4, amount, merchant, occurred_at, approval_no, installment_plan_id, cancelled_at, original_amount')
+      .eq('household_id', householdId).eq('source', 'notification').gte('occurred_at', sinceIso)) as unknown as Array<{
         id: string; card_issuer: Issuer | null; card_last4: string | null; amount: number | null; merchant: string | null
-        occurred_at: string; approval_no: string | null; installment_plan_id: string | null
+        occurred_at: string; approval_no: string | null; installment_plan_id: string | null; cancelled_at: string | null; original_amount: number | null
       }>
     return (rows ?? []).map((r) => ({
       id: r.id, cardIssuer: r.card_issuer, last4: r.card_last4, amount: r.amount, merchant: r.merchant,
       occurredAt: r.occurred_at, approvalNo: r.approval_no, installmentPlanId: r.installment_plan_id,
+      cancelled: r.cancelled_at !== null, originalAmount: r.original_amount === null ? null : Number(r.original_amount),
     }))
   },
   async planTotals(planIds) {
@@ -207,11 +210,11 @@ export const supabaseDeps: ProcessorDeps = {
     const out = check(await supabase.from('transactions').insert(rows).select('id, installment_seq')) as Array<{ id: string; installment_seq: number | null }>
     return [...out].sort((a, b) => (a.installment_seq ?? 0) - (b.installment_seq ?? 0)).map((r) => r.id)
   },
-  async deleteTxs(ids) {
-    check(await supabase.from('transactions').delete().in('id', ids))
+  async cancelTxs(ids, nowIso) {
+    check(await supabase.from('transactions').update({ cancelled_at: nowIso }).in('id', ids))
   },
   async cancelPlan(planId, nowIso) {
-    check(await supabase.from('transactions').delete().eq('installment_plan_id', planId).gt('occurred_at', nowIso))
+    check(await supabase.from('transactions').update({ cancelled_at: nowIso }).eq('installment_plan_id', planId))
     check(await supabase.from('installment_plans').update({ cancelled_at: nowIso }).eq('id', planId))
   },
   async markRaw(id, mark) {

@@ -14,7 +14,7 @@ function memDeps(raws: RawRow[], opts: { cards?: Card[]; rules?: Record<string, 
     merchantRules: async () => new Map(Object.entries(opts.rules ?? {})),
     insertPlan: async (p) => { const id = `plan${++n}`; plans.push({ id, total_amount: p.total_amount }); return id },
     insertTxs: async (rows) => rows.map((r) => { const id = `tx${++n}`; txs.push({ ...r, id }); return id }),
-    deleteTxs: async () => {},
+    cancelTxs: async () => {},
     cancelPlan: async () => {},
     markRaw: async (id, m) => { marks[id] = { status: m.status, transactionId: m.transactionId ?? null, parseError: m.parseError ?? null } },
   }
@@ -89,4 +89,17 @@ test('write error releases the row back to new', async () => {
   deps.insertTxs = async () => { throw new Error('network') }
   await processNotifications('h1', deps)
   expect(marks.r1.status).toBe('new')
+})
+
+test('cancel soft-cancels; same cancel via KakaoTalk does not create a refund', async () => {
+  const { deps, txs } = memDeps([
+    row('r1', { body: KB }),
+    row('r2', { body: 'KB국민카드1234취소\n12,000원 일시불\n12/15 14:40\n스타벅스강남점', postedAt: '2026-12-15T05:40:10Z' }),
+    row('r3', { packageName: 'com.kakao.talk', body: 'KB국민카드 1234 취소\n12,000원 일시불\n12/15 14:40\n스타벅스강남점', postedAt: '2026-12-15T05:40:30Z' }),
+  ])
+  const cancelled: string[] = []
+  deps.cancelTxs = async (ids) => { cancelled.push(...ids) }
+  await processNotifications('h1', deps)
+  expect(txs).toHaveLength(1)
+  expect(cancelled).toEqual([txs[0].id])
 })

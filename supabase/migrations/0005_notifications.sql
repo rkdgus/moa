@@ -58,6 +58,7 @@ alter table transactions
   add column installment_seq int,
   add column original_currency text,
   add column original_amount numeric,
+  add column cancelled_at timestamptz,
   alter column amount drop not null,
   drop constraint transactions_amount_check,
   add constraint transactions_amount_check check (coalesce(amount > 0, status = 'pending'));
@@ -80,7 +81,17 @@ create policy raw_notifications_update on raw_notifications for update to authen
   using (is_member(household_id)) with check (is_member(household_id));
 
 grant select, insert, update, delete on cards, installment_plans, merchant_rules to authenticated;
-grant select, update on raw_notifications to authenticated;
+-- 원문은 처리 상태 칸만 바꿀 수 있다 (본문·작성 기기 위조 방지)
+grant select, update (status, parse_error, transaction_id, claimed_at) on raw_notifications to authenticated;
+
+-- 결제 알림이 아닌 것(예: 일반 카톡)은 본문을 지운다. content_hash는 남아 같은 알림 중복 저장을 막는다
+create function wipe_ignored_body() returns trigger language plpgsql as $$
+begin
+  if new.status = 'ignored' then new.body := ''; new.title := ''; end if;
+  return new;
+end $$;
+create trigger raw_notifications_wipe_ignored before update on raw_notifications
+  for each row execute function wipe_ignored_body();
 revoke all on cards, installment_plans, merchant_rules, raw_notifications from anon;
 
 -- 알림 원문 저장 (안드로이드 앱·시험 화면)
@@ -106,6 +117,15 @@ create function claim_notifications(p_household_id uuid, p_limit int default 20)
 returns setof raw_notifications language plpgsql security definer set search_path = public as $$
 begin
   if not is_member(p_household_id) then raise exception 'not_member'; end if;
+  -- 장부 단위 임대: 다른 기기가 처리 중이면(5분 이내) 아무것도 주지 않는다.
+  -- 같은 결제가 두 채널로 왔을 때 두 기기가 동시에 처리해 두 건이 생기는 것을 막는다.
+  perform pg_advisory_xact_lock(hashtext('claim:' || p_household_id::text));
+  if exists (
+    select 1 from raw_notifications
+    where household_id = p_household_id and status = 'processing' and claimed_at >= now() - interval '5 minutes'
+  ) then
+    return;
+  end if;
   return query
     update raw_notifications r set status = 'processing', claimed_at = now()
     where r.id in (

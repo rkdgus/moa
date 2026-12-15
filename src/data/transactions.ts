@@ -12,6 +12,7 @@ export async function listTransactionsBetween(householdId: string, fromYm: YearM
     .from('transactions')
     .select(COLS)
     .eq('household_id', householdId)
+    .is('cancelled_at', null)
     .gte('occurred_at', monthRange(fromYm).start)
     .lt('occurred_at', monthRange(toYm).end)
     .order('occurred_at', { ascending: false })

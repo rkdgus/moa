@@ -82,3 +82,37 @@ test('merchant rules and installment plans are member-only', async () => {
     expect(n, table).toBe(0)
   }
 })
+
+// --- 검토 지적 재현 ---
+test('claim is a household lease: second device gets nothing while first is processing', async () => {
+  await ingest(alice)
+  const a = await t.asUser(alice, (q) => q<{ id: string }>(`select id from claim_notifications($1)`, [hid]))
+  expect(a.rows).toHaveLength(1)
+  await ingest(alice, '[Web발신]\nKB국민카드 1234 승인 12,000원', '2026-12-15T05:31:00Z')
+  const b = await t.asUser(bob, (q) => q(`select id from claim_notifications($1)`, [hid]))
+  expect(b.rows).toHaveLength(0)
+  // 첫 기기가 끝내면 다음 기기가 가져갈 수 있다
+  await t.asUser(alice, (q) => q(`update raw_notifications set status = 'parsed' where id = $1`, [a.rows[0].id]))
+  const c = await t.asUser(bob, (q) => q(`select id from claim_notifications($1)`, [hid]))
+  expect(c.rows).toHaveLength(1)
+})
+
+test('ignored notification body is wiped', async () => {
+  const id = await ingest(alice, '친구 대화 내용')
+  await t.asUser(alice, (q) => q(`update raw_notifications set status = 'ignored' where id = $1`, [id]))
+  const r = await t.db.query<{ body: string }>(`select body from raw_notifications where id = $1`, [id])
+  expect(r.rows[0].body).toBe('')
+})
+
+test('members can only update processing columns of raw notifications', async () => {
+  const id = await ingest(alice)
+  await expect(t.asUser(bob, (q) => q(`update raw_notifications set body = 'x' where id = $1`, [id]))).rejects.toThrow()
+  await expect(t.asUser(bob, (q) => q(`update raw_notifications set device_user_id = $2 where id = $1`, [id, bob]))).rejects.toThrow()
+  await expect(t.asUser(bob, (q) => q(`update raw_notifications set status = 'parsed', parse_error = null where id = $1`, [id]))).resolves.toBeDefined()
+})
+
+test('transactions can be soft-cancelled', async () => {
+  const r = await t.asUser(alice, (q) => q<{ cancelled_at: string }>(
+    `insert into transactions (household_id, occurred_at, amount, type, cancelled_at) values ($1, now(), 1000, 'expense', now()) returning cancelled_at`, [hid]))
+  expect(r.rows[0].cancelled_at).toBeTruthy()
+})

@@ -38,7 +38,27 @@ const ISSUER_PATTERNS: Array<[Issuer, RegExp]> = [
   ['nh', /NH\s*(농협)?\s*카드|농협\s*카드|NH\s*pay/i],
 ]
 
+/** 카드사 앱 패키지 → 카드사 (알림 문구에 카드사 이름이 없어도 판별) */
+export const CARD_APP_PACKAGES: Record<string, Issuer> = {
+  'kr.co.samsungcard.mpocket': 'samsung',
+  'com.lcacApp': 'lotte',
+  'com.lotte.lottesmartpay': 'lotte',
+  'com.kbcard.cxh.appcard': 'kb',
+  'com.kbcard.kbkookmincard': 'kb',
+  'nh.smart.card': 'nh',
+  'nh.smart.nhallonepay': 'nh',
+  'com.nh.cashcardapp': 'nh',
+}
+
 const KST_MS = 9 * 3600 * 1000
+
+// 결제가 아닌 카드 알림 (거절, 결제예정·청구 안내, 인사 등)
+const NOT_PAYMENT = /거절|실패|예정|결제일|명세|청구|감사합니다/
+// 금액처럼 보이지만 결제 금액이 아닌 줄 (누적, 한도, 잔액)
+const TOTALS = /(총\s*)?누적[^\d\n]*[\d,]+\s*원|(잔여|사용\s*가능|가용)?\s*한도[^\d\n]*[\d,]+\s*원|잔(여|액)[^\d\n]*[\d,]+\s*원/g
+const FOREIGN = /(USD|US\$|EUR|JPY|CNY|GBP|\$)\s*([\d,]+(?:\.\d+)?)/i
+// 가맹점 후보에서 지울 표시들
+const NOISE = /\(\s*[\d,]+\s*원\s*\)|[\d,]+\s*원|(USD|US\$|EUR|JPY|CNY|GBP|\$)\s*[\d,]+(\.\d+)?|일시불|\d{1,2}\s*개월|\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2}/gi
 
 function detectIssuer(text: string): Issuer | null {
   for (const [issuer, re] of ISSUER_PATTERNS) if (re.test(text)) return issuer
@@ -70,26 +90,30 @@ function cleanMerchant(s: string): string {
 
 export function parseNotification(n: RawNotification): ParseResult {
   const text = n.body.replace(/\[Web발신\]/g, '').trim()
-  const all = `${n.title}\n${text}`
-  const issuer = detectIssuer(all)
-  const isPayment = /승인|취소|결제/.test(text)
+  const isKakao = n.packageName === KAKAO_PACKAGE
+  // 카카오톡은 보낸 사람(제목)이 카드사일 때만 카드 알림으로 본다
+  const issuer = isKakao ? detectIssuer(n.title) : CARD_APP_PACKAGES[n.packageName] ?? detectIssuer(`${n.title}\n${text}`)
 
   if (!issuer) return { kind: 'ignored', reason: '카드사 알림이 아님' }
-  if (!isPayment) return { kind: 'ignored', reason: '결제 알림이 아님' }
+  if (!/승인|취소/.test(text) || NOT_PAYMENT.test(text)) return { kind: 'ignored', reason: '결제 알림이 아님' }
 
   const kind: ParsedPayment['kind'] = /취소/.test(text) ? 'cancel' : 'approval'
-  const withoutTotals = text.replace(/(총\s*)?누적\s*[\d,]+\s*원|잔여\s*[\d,]+\s*원|잔액\s*[\d,]+\s*원/g, '')
+  const stripped = text.replace(TOTALS, '')
 
-  const krw = /([\d,]+)\s*원/.exec(withoutTotals)
-  const foreign = /(USD|US\$|EUR|JPY|CNY|GBP)\s*([\d,]+(?:\.\d+)?)/i.exec(withoutTotals) ?? /\$\s*([\d,]+(?:\.\d+)?)/.exec(withoutTotals)
-  const amount = krw ? Number(krw[1].replace(/,/g, '')) : null
-  if ((amount === null || amount <= 0) && !foreign) return { kind: 'failed', issuer, reason: '금액을 찾지 못함' }
-
+  const foreign = FOREIGN.exec(stripped)
+  let amount: number | null = null
   let currency = 'KRW'
   let originalAmount: number | null = null
-  if (!krw && foreign) {
-    currency = foreign.length === 3 ? foreign[1].toUpperCase().replace('US$', 'USD') : 'USD'
-    originalAmount = Number((foreign.length === 3 ? foreign[2] : foreign[1]).replace(/,/g, ''))
+  if (foreign) {
+    currency = foreign[1] === '$' || /US\$/i.test(foreign[1]) ? 'USD' : foreign[1].toUpperCase()
+    originalAmount = Number(foreign[2].replace(/,/g, ''))
+    // 외화 결제는 바로 옆 괄호 안의 원화만 결제 금액으로 본다
+    const near = /^\s*\(\s*([\d,]+)\s*원\s*\)/.exec(stripped.slice(foreign.index + foreign[0].length))
+    amount = near ? Number(near[1].replace(/,/g, '')) : null
+  } else {
+    const krw = /([\d,]+)\s*원/.exec(stripped)
+    amount = krw ? Number(krw[1].replace(/,/g, '')) : null
+    if (!amount || amount <= 0) return { kind: 'failed', issuer, reason: '금액을 찾지 못함' }
   }
 
   const inst = /(\d{1,2})\s*개월/.exec(text)
@@ -98,25 +122,19 @@ export function parseNotification(n: RawNotification): ParseResult {
   const approvalNo = /승인번호\s*:?\s*(\d{4,})/.exec(text)?.[1] ?? null
 
   const dt = parseDateTime(text, n.postedAt)
-  let merchant: string
+  let candidate: string
   if (dt) {
-    merchant = cleanMerchant(text.slice(dt.index + dt.length))
+    candidate = stripped.slice(stripped.indexOf(text.slice(dt.index, dt.index + dt.length)) + dt.length)
   } else {
-    // 날짜가 없으면 금액·할부 표시 뒤의 글자를 가맹점으로 본다
-    const after = /(일시불|\d{1,2}\s*개월|[\d,]+\s*원)(?!.*(일시불|\d{1,2}\s*개월|[\d,]+\s*원))/s.exec(withoutTotals)
-    merchant = after ? cleanMerchant(withoutTotals.slice(after.index + after[0].length)) : ''
+    // 날짜가 없으면 마지막 금액·할부 표시 뒤의 글자
+    const marks = [...stripped.matchAll(/일시불|\d{1,2}\s*개월|[\d,]+\s*원/g)]
+    const last = marks[marks.length - 1]
+    candidate = last ? stripped.slice(last.index! + last[0].length) : ''
   }
+  const merchant = cleanMerchant(candidate.replace(NOISE, ' '))
 
   return {
-    kind,
-    issuer,
-    amount: krw ? amount : null,
-    currency,
-    originalAmount,
-    merchant,
-    approvedAt: dt?.iso ?? n.postedAt,
-    last4,
-    installmentMonths,
-    approvalNo,
+    kind, issuer, amount: amount && amount > 0 ? amount : null, currency, originalAmount,
+    merchant, approvedAt: dt?.iso ?? n.postedAt, last4, installmentMonths, approvalNo,
   }
 }
