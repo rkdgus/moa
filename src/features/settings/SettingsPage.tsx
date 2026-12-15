@@ -6,6 +6,7 @@ import CategoryManager from './CategoryManager'
 import CardManager from './CardManager'
 import NotificationLab from './NotificationLab'
 import DeviceManager from './DeviceManager'
+import PasswordSetting from './PasswordSetting'
 
 export default function SettingsPage() {
   const { householdId, householdName, members, userId } = useHousehold()
@@ -53,6 +54,11 @@ export default function SettingsPage() {
       <section className="mb-6">
         <h2 className="mb-2 font-semibold">카드</h2>
         <CardManager />
+      </section>
+
+      <section className="mb-6">
+        <h2 className="mb-2 font-semibold">비밀번호</h2>
+        <PasswordSetting />
       </section>
 
       <section className="mb-6">

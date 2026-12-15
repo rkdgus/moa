@@ -85,9 +85,15 @@ export async function signInWithEmail(email: string, next: string): Promise<void
   if (error) throw new Error(error.message)
 }
 
-/** 메일의 로그인 코드로 로그인 (안드로이드 앱처럼 메일 링크가 앱으로 돌아오지 않을 때) */
-export async function verifyEmailCode(email: string, code: string): Promise<void> {
-  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
+/** 이메일 + 비밀번호 로그인 (안드로이드 앱처럼 메일 링크가 앱으로 돌아오지 않을 때) */
+export async function signInWithPassword(email: string, password: string): Promise<void> {
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) throw new Error(error.message)
+}
+
+/** 로그인한 사용자의 비밀번호 설정/변경 */
+export async function setPassword(password: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ password })
   if (error) throw new Error(error.message)
 }
 

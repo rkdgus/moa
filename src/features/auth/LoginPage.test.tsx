@@ -3,29 +3,40 @@ import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import LoginPage from './LoginPage'
 import { renderWithApp } from '../../test-utils'
-import { signInWithEmail, verifyEmailCode } from '../../data/household'
+import { signInWithEmail, signInWithPassword } from '../../data/household'
 
+const native = vi.hoisted(() => ({ on: false }))
+vi.mock('../../native/moaBridge', () => ({ isNativeApp: () => native.on }))
 vi.mock('../../data/household', () => ({
   signInWithEmail: vi.fn().mockResolvedValue(undefined),
-  verifyEmailCode: vi.fn().mockResolvedValue(undefined),
+  signInWithPassword: vi.fn().mockResolvedValue(undefined),
 }))
 
-test('in the android app (no link return), the emailed code logs in', async () => {
+beforeEach(() => { native.on = false })
+
+test('browser: magic link by default', async () => {
   renderWithApp(<LoginPage />, '/login')
   await userEvent.type(screen.getByLabelText('이메일'), 'mom@example.com')
   await userEvent.click(screen.getByRole('button', { name: '로그인 링크 받기' }))
   expect(signInWithEmail).toHaveBeenCalledWith('mom@example.com', '/')
-  await userEvent.type(await screen.findByLabelText('메일의 로그인 코드'), '123456')
-  await userEvent.click(screen.getByRole('button', { name: '코드로 로그인' }))
-  expect(verifyEmailCode).toHaveBeenCalledWith('mom@example.com', '123456')
+  expect(await screen.findByText(/메일함을 확인해 주세요/)).toBeInTheDocument()
 })
 
-test('wrong code shows an error', async () => {
-  vi.mocked(verifyEmailCode).mockRejectedValueOnce(new Error('bad'))
+test('android app: password login by default', async () => {
+  native.on = true
   renderWithApp(<LoginPage />, '/login')
   await userEvent.type(screen.getByLabelText('이메일'), 'mom@example.com')
-  await userEvent.click(screen.getByRole('button', { name: '로그인 링크 받기' }))
-  await userEvent.type(await screen.findByLabelText('메일의 로그인 코드'), '000000')
-  await userEvent.click(screen.getByRole('button', { name: '코드로 로그인' }))
-  expect(await screen.findByText('코드가 맞지 않거나 만료됐어요. 다시 받아 주세요.')).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('비밀번호'), 'secret123')
+  await userEvent.click(screen.getByRole('button', { name: '비밀번호로 로그인' }))
+  expect(signInWithPassword).toHaveBeenCalledWith('mom@example.com', 'secret123')
+})
+
+test('can switch to password in the browser too, and wrong password explains what to do', async () => {
+  vi.mocked(signInWithPassword).mockRejectedValueOnce(new Error('Invalid login credentials'))
+  renderWithApp(<LoginPage />, '/login')
+  await userEvent.click(screen.getByRole('button', { name: '비밀번호로 로그인하기' }))
+  await userEvent.type(screen.getByLabelText('이메일'), 'mom@example.com')
+  await userEvent.type(screen.getByLabelText('비밀번호'), 'wrong')
+  await userEvent.click(screen.getByRole('button', { name: '비밀번호로 로그인' }))
+  expect(await screen.findByText('이메일이나 비밀번호가 맞지 않아요. 비밀번호는 웹에서 메일 링크로 로그인한 뒤 설정 → 비밀번호에서 정할 수 있어요.')).toBeInTheDocument()
 })
