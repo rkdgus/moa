@@ -47,6 +47,12 @@ jobs:
           echo "$MOA_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/moa.jks"
           echo "MOA_KEYSTORE_FILE=$RUNNER_TEMP/moa.jks" >> "$GITHUB_ENV"
 
+      - name: Require signing key for releases
+        if: startsWith(github.ref, 'refs/tags/v') && env.MOA_KEYSTORE_FILE == ''
+        run: |
+          echo "::error::릴리스(v 태그)는 고정 서명 키가 필요합니다. 저장소 비밀값 MOA_KEYSTORE_B64, MOA_KEYSTORE_PASSWORD 를 등록하세요."
+          exit 1
+
       - name: Build APK
         working-directory: android
         env:

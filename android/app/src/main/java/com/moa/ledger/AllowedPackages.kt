@@ -6,6 +6,8 @@ package com.moa.ledger
  * (src/notifications/packages.consistency.test.ts 가 검사).
  */
 object AllowedPackages {
+    const val KAKAO = "com.kakao.talk"
+
     val ALL: Set<String> = setOf(
         "kr.co.samsungcard.mpocket",
         "com.lcacApp", "com.lotte.lottesmartpay",

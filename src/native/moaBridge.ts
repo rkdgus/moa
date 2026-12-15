@@ -6,6 +6,9 @@ export interface BridgeStatus {
   connected: boolean
   queued: number
   lastSentAt: string | null
+  /** 서버에서 이 폰 연결이 끊김 (대기열은 남아 있음) */
+  revoked: boolean
+  lastError: string | null
 }
 
 export interface MoaBridgePlugin {

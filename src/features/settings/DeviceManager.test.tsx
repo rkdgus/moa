@@ -5,7 +5,7 @@ import DeviceManager from './DeviceManager'
 import { renderWithApp } from '../../test-utils'
 import { connectThisPhone, revokeDevice } from '../../data/devices'
 
-const native = vi.hoisted(() => ({ on: false, status: { listenerEnabled: true, batteryOptimizationIgnored: true, connected: false, queued: 0, lastSentAt: null as string | null } }))
+const native = vi.hoisted(() => ({ on: false, status: { listenerEnabled: true, batteryOptimizationIgnored: true, connected: false, queued: 0, lastSentAt: null as string | null, revoked: false, lastError: null as string | null } }))
 vi.mock('../../native/moaBridge', () => ({
   isNativeApp: () => native.on,
   MoaBridge: { getStatus: vi.fn(async () => native.status) },

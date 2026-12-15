@@ -20,12 +20,16 @@ class MoaBridgePlugin : Plugin() {
         val ctx = context
         val store = BridgeStore(ctx)
         val power = ctx.getSystemService(PowerManager::class.java)
+        // 앱을 열 때마다 남은 대기열 전송을 깨운다
+        if (store.config() != null && BridgeStore.queue(ctx).size() > 0) UploadWorker.schedule(ctx)
         call.resolve(JSObject().apply {
             put("listenerEnabled", NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName))
             put("batteryOptimizationIgnored", power?.isIgnoringBatteryOptimizations(ctx.packageName) ?: true)
             put("connected", store.config() != null)
             put("queued", BridgeStore.queue(ctx).size())
             put("lastSentAt", store.lastSentAt)
+            put("revoked", store.revoked)
+            put("lastError", store.lastError)
         })
     }
 
@@ -40,7 +44,7 @@ class MoaBridgePlugin : Plugin() {
     fun requestIgnoreBatteryOptimization(call: PluginCall) {
         val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
         runCatching { activity.startActivity(intent) }
-            .onFailure { activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            .recoverCatching { activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         call.resolve()
     }
 

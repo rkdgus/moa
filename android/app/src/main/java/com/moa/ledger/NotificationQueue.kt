@@ -3,19 +3,19 @@ package com.moa.ledger
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.util.UUID
 
 /**
  * 보내기 전 알림 대기열. 알림 하나가 파일 하나이고, 파일 이름 순서가 받은 순서다.
  * 앱이 꺼졌다 켜져도 남는다. 너무 많이 쌓이면 가장 오래된 것부터 버린다.
  */
 class NotificationQueue(private val dir: File, private val maxItems: Int = 500) {
-    private var seq = 0L
-
     init { dir.mkdirs() }
 
     @Synchronized
     fun add(n: CapturedNotification) {
-        val id = "%019d-%06d".format(System.currentTimeMillis(), seq++ % 1_000_000)
+        // 시각이 순서를 정하고, UUID가 같은 밀리초의 충돌을 막는다
+        val id = "%019d-%s".format(System.currentTimeMillis(), UUID.randomUUID())
         val tmp = File(dir, "$id.tmp")
         DataOutputStream(tmp.outputStream().buffered()).use { out ->
             out.writeUTF(n.packageName); out.writeUTF(n.title); out.writeUTF(n.body); out.writeLong(n.postedAtMillis)

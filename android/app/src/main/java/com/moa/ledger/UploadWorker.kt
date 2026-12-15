@@ -21,15 +21,19 @@ class UploadWorker(context: Context, params: WorkerParameters) : Worker(context,
         val cfg = store.config() ?: return Result.success()
         val queue = BridgeStore.queue(applicationContext)
         val uploader = Uploader(::httpPost)
-        var retry = false
-        for ((id, n) in queue.peekAll()) {
-            when (uploader.send(cfg, n)) {
-                Uploader.Result.SENT -> { queue.remove(id); store.lastSentAt = Instant.now().toString() }
-                Uploader.Result.DROP -> { queue.remove(id); store.lastError = "서버가 알림을 받지 않았어요" }
-                Uploader.Result.RETRY -> { retry = true; break }
+        // 보내는 동안 새로 들어온 알림도 함께 보내도록 빌 때까지 반복
+        while (true) {
+            val batch = queue.peekAll()
+            if (batch.isEmpty()) return Result.success()
+            for ((id, n) in batch) {
+                when (uploader.send(cfg, n)) {
+                    Uploader.Result.SENT -> { queue.remove(id); store.lastSentAt = Instant.now().toString() }
+                    Uploader.Result.DROP -> { queue.remove(id); store.lastError = "서버가 알림 하나를 받지 않았어요" }
+                    Uploader.Result.REVOKED -> { store.markRevoked(); return Result.success() }
+                    Uploader.Result.RETRY -> return Result.retry()
+                }
             }
         }
-        return if (retry) Result.retry() else Result.success()
     }
 
     companion object {
@@ -40,10 +44,10 @@ class UploadWorker(context: Context, params: WorkerParameters) : Worker(context,
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, req)
+            WorkManager.getInstance(context).enqueueUniqueWork(NAME, ExistingWorkPolicy.KEEP, req)
         }
 
-        private fun httpPost(url: String, headers: Map<String, String>, body: String): Int {
+        private fun httpPost(url: String, headers: Map<String, String>, body: String): Uploader.Response {
             val c = URL(url).openConnection() as HttpURLConnection
             try {
                 c.requestMethod = "POST"
@@ -52,7 +56,9 @@ class UploadWorker(context: Context, params: WorkerParameters) : Worker(context,
                 c.doOutput = true
                 headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
                 c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                return c.responseCode
+                val code = c.responseCode
+                val text = (if (code >= 400) c.errorStream else c.inputStream)?.use { s -> s.readBytes().toString(Charsets.UTF_8).take(2000) } ?: ""
+                return Uploader.Response(code, text)
             } finally {
                 c.disconnect()
             }

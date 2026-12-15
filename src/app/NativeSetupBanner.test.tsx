@@ -5,7 +5,7 @@ import NativeSetupBanner from './NativeSetupBanner'
 import { renderWithApp } from '../test-utils'
 import { MoaBridge } from '../native/moaBridge'
 
-const native = vi.hoisted(() => ({ on: true, status: { listenerEnabled: false, batteryOptimizationIgnored: false, connected: false, queued: 0, lastSentAt: null } }))
+const native = vi.hoisted(() => ({ on: true, status: { listenerEnabled: false, batteryOptimizationIgnored: false, connected: false, queued: 0, lastSentAt: null, revoked: false, lastError: null as string | null } }))
 vi.mock('../native/moaBridge', () => ({
   isNativeApp: () => native.on,
   MoaBridge: {
@@ -44,4 +44,11 @@ test('everything set: nothing shown', async () => {
   const { container } = renderWithApp(<NativeSetupBanner />)
   await Promise.resolve()
   expect(container).toBeEmptyDOMElement()
+})
+
+test('revoked phone is told to reconnect, with queued count kept', async () => {
+  Object.assign(native.status, { listenerEnabled: true, connected: false, batteryOptimizationIgnored: true, revoked: true, queued: 3 })
+  renderWithApp(<NativeSetupBanner />)
+  expect(await screen.findByText('이 폰 연결이 끊겼어요. 다시 연결하면 쌓인 알림 3건을 보내요')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: '다시 연결' })).toHaveAttribute('href', '/settings')
 })

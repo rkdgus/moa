@@ -24,6 +24,10 @@ React + TypeScript + Vite, Tailwind CSS, TanStack Query, Recharts, Supabase(Post
    VITE_SUPABASE_ANON_KEY=eyJ...
    ```
 
+### 로그인 메일 설정 (안드로이드 앱용)
+앱 안에서는 메일 링크가 앱으로 돌아오지 않으므로 메일의 숫자 코드로 로그인합니다.
+Supabase → Authentication → Emails(Email Templates) → **Magic Link** 본문에 `{{ .Token }}` 을 넣어 주세요. 예: `<p>로그인 코드: <b>{{ .Token }}</b></p>`
+
 ## 개발
 
 ```bash

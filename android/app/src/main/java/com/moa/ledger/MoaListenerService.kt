@@ -16,9 +16,12 @@ class MoaListenerService : NotificationListenerService() {
             extras.getCharSequence(Notification.EXTRA_TITLE),
             extras.getCharSequence(Notification.EXTRA_TEXT),
             extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
-            sbn.postTime,
+            CapturedNotification.pickTime(n.`when`, sbn.postTime),
         ) ?: return
-        BridgeStore.queue(this).add(captured)
-        UploadWorker.schedule(this)
+        // 저장에 실패해도 리스너가 죽지 않게
+        runCatching {
+            BridgeStore.queue(this).add(captured)
+            UploadWorker.schedule(this)
+        }
     }
 }

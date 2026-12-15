@@ -4,9 +4,12 @@ import java.time.Instant
 
 data class BridgeConfig(val deviceKey: String, val supabaseUrl: String, val anonKey: String)
 
-/** 알림 하나를 Supabase RPC로 보낸다. post는 HTTP 상태 코드를 돌려주거나 네트워크 오류를 던진다. */
-class Uploader(private val post: (url: String, headers: Map<String, String>, body: String) -> Int) {
-    enum class Result { SENT, RETRY, DROP }
+/** 알림 하나를 Supabase RPC로 보낸다. post는 HTTP 응답을 돌려주거나 네트워크 오류를 던진다. */
+class Uploader(private val post: (url: String, headers: Map<String, String>, body: String) -> Response) {
+    data class Response(val code: Int, val body: String)
+
+    /** REVOKED: 이 폰의 열쇠가 끊겼다 (대기열은 남겨 두고 다시 연결을 기다린다) */
+    enum class Result { SENT, RETRY, DROP, REVOKED }
 
     fun send(cfg: BridgeConfig, n: CapturedNotification): Result {
         val url = cfg.supabaseUrl.trimEnd('/') + "/rest/v1/rpc/ingest_notification_with_key"
@@ -22,11 +25,12 @@ class Uploader(private val post: (url: String, headers: Map<String, String>, bod
             "p_body" to n.body,
             "p_posted_at" to Instant.ofEpochMilli(n.postedAtMillis).toString(),
         ).joinToString(",") { (k, v) -> "\"$k\":\"${escape(v)}\"" } + "}"
-        val code = try { post(url, headers, body) } catch (e: Exception) { return Result.RETRY }
+        val res = try { post(url, headers, body) } catch (e: Exception) { return Result.RETRY }
         return when {
-            code in 200..299 -> Result.SENT
-            code == 408 || code == 429 || code >= 500 -> Result.RETRY
-            else -> Result.DROP // 열쇠가 끊겼거나 허용되지 않은 요청: 다시 보내도 안 된다
+            res.code in 200..299 -> Result.SENT
+            res.code == 400 && res.body.contains("invalid_device_key") -> Result.REVOKED
+            res.code == 400 || res.code == 413 || res.code == 422 -> Result.DROP // 이 알림 자체가 거부됨
+            else -> Result.RETRY // 401/403/404(키 교체·배포 전), 408/429/5xx: 나중에 다시
         }
     }
 
