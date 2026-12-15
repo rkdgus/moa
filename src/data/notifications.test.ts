@@ -1,0 +1,92 @@
+import { processNotifications, type ProcessorDeps, type RawRow, type TxInsert } from './notifications'
+import type { Card } from '../lib/types'
+
+function memDeps(raws: RawRow[], opts: { cards?: Card[]; rules?: Record<string, string> } = {}) {
+  const txs: Array<TxInsert & { id: string }> = []
+  const plans: Array<{ id: string; total_amount: number }> = []
+  const marks: Record<string, { status: string; transactionId: string | null; parseError: string | null }> = {}
+  let n = 0
+  const deps: ProcessorDeps = {
+    claim: async () => raws.splice(0),
+    recentTxs: async () => [],
+    planTotals: async (ids) => Object.fromEntries(plans.filter((p) => ids.includes(p.id)).map((p) => [p.id, p.total_amount])),
+    cards: async () => opts.cards ?? [],
+    merchantRules: async () => new Map(Object.entries(opts.rules ?? {})),
+    insertPlan: async (p) => { const id = `plan${++n}`; plans.push({ id, total_amount: p.total_amount }); return id },
+    insertTxs: async (rows) => rows.map((r) => { const id = `tx${++n}`; txs.push({ ...r, id }); return id }),
+    deleteTxs: async () => {},
+    cancelPlan: async () => {},
+    markRaw: async (id, m) => { marks[id] = { status: m.status, transactionId: m.transactionId ?? null, parseError: m.parseError ?? null } },
+  }
+  return { deps, txs, marks }
+}
+
+const row = (id: string, p: Partial<RawRow>): RawRow => ({
+  id, packageName: 'com.kbcard.cxh.appcard', title: 'KB국민카드', body: '', postedAt: '2026-12-15T05:30:20Z', deviceUserId: 'u-mom', ...p,
+})
+const KB = 'KB국민카드1234승인\n홍*동님\n12,000원 일시불\n12/15 14:30\n스타벅스강남점'
+
+test('approval creates pending notification transaction and marks raw parsed', async () => {
+  const { deps, txs, marks } = memDeps([row('r1', { body: KB })])
+  expect(await processNotifications('h1', deps)).toEqual({ processed: 1 })
+  expect(txs).toHaveLength(1)
+  expect(txs[0]).toMatchObject({
+    household_id: 'h1', amount: 12000, type: 'expense', status: 'pending', source: 'notification', merchant: '스타벅스강남점',
+    card_issuer: 'kb', card_last4: '1234', author_id: 'u-mom', raw_notification_id: 'r1', category_id: null,
+  })
+  expect(marks.r1).toEqual({ status: 'parsed', transactionId: txs[0].id, parseError: null })
+})
+
+test('same payment via card app and KakaoTalk yields one transaction', async () => {
+  const { deps, txs, marks } = memDeps([
+    row('r1', { body: KB }),
+    row('r2', { packageName: 'com.kakao.talk', body: '[Web발신]\nKB국민카드 1234 승인\n홍*동님\n12,000원 일시불\n12/15 14:31\n스타벅스강남점', deviceUserId: 'u-dad' }),
+  ])
+  await processNotifications('h1', deps)
+  expect(txs).toHaveLength(1)
+  expect(marks.r2).toEqual({ status: 'parsed', transactionId: txs[0].id, parseError: null })
+})
+
+test('ordinary KakaoTalk message is ignored without a transaction', async () => {
+  const { deps, txs, marks } = memDeps([row('r1', { packageName: 'com.kakao.talk', title: '엄마', body: '저녁 뭐 먹어?' })])
+  await processNotifications('h1', deps)
+  expect(txs).toHaveLength(0)
+  expect(marks.r1.status).toBe('ignored')
+})
+
+test('merchant rule category and card owner as author', async () => {
+  const card: Card = { id: 'c1', household_id: 'h1', owner_id: 'u-dad', issuer: 'kb', last4: '1234', nickname: null }
+  const { deps, txs } = memDeps([row('r1', { body: KB })], { cards: [card], rules: { 스타벅스강남점: 'cat-cafe' } })
+  await processNotifications('h1', deps)
+  expect(txs[0]).toMatchObject({ category_id: 'cat-cafe', author_id: 'u-dad', card_id: 'c1' })
+})
+
+test('single card of an issuer is used when last4 is masked', async () => {
+  const card: Card = { id: 'c9', household_id: 'h1', owner_id: 'u-dad', issuer: 'lotte', last4: '9010', nickname: null }
+  const { deps, txs } = memDeps([row('r1', { packageName: 'com.lcacApp', body: '롯데카드(9*1*)승인\n홍*동\n45,000원 일시불\n12/15 18:20\n이마트' })], { cards: [card] })
+  await processNotifications('h1', deps)
+  expect(txs[0]).toMatchObject({ card_id: 'c9', author_id: 'u-dad' })
+})
+
+test('installment creates 3 rows linked to a plan, only first pending', async () => {
+  const { deps, txs } = memDeps([row('r1', { body: '삼성카드(5678)승인 홍*동\n1,200,000원 03개월\n12/15 16:00 하이마트' })])
+  await processNotifications('h1', deps)
+  expect(txs.map((t) => [t.amount, t.status, t.installment_seq, t.raw_notification_id])).toEqual([
+    [400000, 'pending', 1, 'r1'], [400000, 'confirmed', 2, null], [400000, 'confirmed', 3, null],
+  ])
+  expect(new Set(txs.map((t) => t.installment_plan_id)).size).toBe(1)
+})
+
+test('unparseable card notification becomes failed with a pending row', async () => {
+  const { deps, txs, marks } = memDeps([row('r1', { packageName: 'kr.co.samsungcard.mpocket', body: '삼성카드 승인 안내. 자세한 내용은 앱에서' })])
+  await processNotifications('h1', deps)
+  expect(txs[0]).toMatchObject({ amount: null, status: 'pending' })
+  expect(marks.r1).toMatchObject({ status: 'failed', parseError: '금액을 찾지 못함' })
+})
+
+test('write error releases the row back to new', async () => {
+  const { deps, marks } = memDeps([row('r1', { body: KB })])
+  deps.insertTxs = async () => { throw new Error('network') }
+  await processNotifications('h1', deps)
+  expect(marks.r1.status).toBe('new')
+})
