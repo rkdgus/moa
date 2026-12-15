@@ -38,7 +38,8 @@ android {
         release {
             // 고정 서명 키가 있으면 그걸로, 없으면(시험 빌드) debug 키로 서명
             signingConfig System.getenv("MOA_KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug
-            minifyEnabled true
+            // 줄이기(R8)를 켜면 Capacitor 클래스 이름이 바뀌어 앱이 시작되지 않는다
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
