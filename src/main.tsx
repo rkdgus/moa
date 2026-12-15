@@ -4,7 +4,10 @@ import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AppRoutes } from './App'
 import { SessionProvider } from './data/household'
+import { registerServiceWorker } from './native/serviceWorker'
 import './index.css'
+
+void registerServiceWorker()
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } })
 

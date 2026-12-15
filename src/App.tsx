@@ -1,3 +1,4 @@
+import NativeSetupBanner from './app/NativeSetupBanner'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useCurrentHousehold, useSession } from './data/household'
 import { HouseholdContext } from './app/HouseholdContext'
@@ -39,6 +40,7 @@ function RequireHousehold() {
   return (
     <HouseholdContext.Provider value={{ householdId: household.id, householdName: household.name, userId, members }}>
       <NotificationProcessor />
+      <NativeSetupBanner />
       <Outlet />
       <AddFab />
       <BottomNav />

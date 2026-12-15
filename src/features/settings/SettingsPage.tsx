@@ -5,6 +5,7 @@ import { Button, Page } from '../../components/ui'
 import CategoryManager from './CategoryManager'
 import CardManager from './CardManager'
 import NotificationLab from './NotificationLab'
+import DeviceManager from './DeviceManager'
 
 export default function SettingsPage() {
   const { householdId, householdName, members, userId } = useHousehold()
@@ -52,6 +53,11 @@ export default function SettingsPage() {
       <section className="mb-6">
         <h2 className="mb-2 font-semibold">카드</h2>
         <CardManager />
+      </section>
+
+      <section className="mb-6">
+        <h2 className="mb-2 font-semibold">알림 받는 폰</h2>
+        <DeviceManager />
       </section>
 
       <section className="mb-6">

@@ -13,7 +13,7 @@ React + TypeScript + Vite, Tailwind CSS, TanStack Query, Recharts, Supabase(Post
 
 1. [Supabase](https://supabase.com)에서 새 프로젝트를 만듭니다 (리전: Seoul 추천).
 2. **SQL Editor**에서 `supabase/migrations/` 파일을 번호 순서대로 하나씩 실행합니다.
-   - `0001_schema.sql` → `0002_rls.sql` → `0003_rpc.sql` → `0004_grants.sql`
+   - `0001_schema.sql` → `0002_rls.sql` → `0003_rpc.sql` → `0004_grants.sql` → `0005_notifications.sql` → `0006_devices.sql`
 3. **Authentication → URL Configuration**
    - Site URL: 배포 주소 (예: `https://moa.pages.dev`)
    - Redirect URLs: `https://(배포 주소)/**` 와 `http://localhost:5173/**` (초대 링크 `/invite/...`로 돌아오려면 `/**`가 필요해요)
@@ -23,6 +23,10 @@ React + TypeScript + Vite, Tailwind CSS, TanStack Query, Recharts, Supabase(Post
    VITE_SUPABASE_URL=https://xxxx.supabase.co
    VITE_SUPABASE_ANON_KEY=eyJ...
    ```
+
+### 로그인 메일 설정 (안드로이드 앱용)
+앱 안에서는 메일 링크가 앱으로 돌아오지 않으므로 메일의 숫자 코드로 로그인합니다.
+Supabase → Authentication → Emails(Email Templates) → **Magic Link** 본문에 `{{ .Token }}` 을 넣어 주세요. 예: `<p>로그인 코드: <b>{{ .Token }}</b></p>`
 
 ## 개발
 
@@ -44,4 +48,12 @@ GitHub `main`에 올리면 Cloudflare Pages(`moa-ledger`)가 자동으로 `npm r
 ## 핸드폰에 설치
 
 - 안드로이드 Chrome: 배포 주소 접속 → 메뉴 → **홈 화면에 추가**(앱 설치)
+- 카드 알림 자동 기록: 안드로이드 moa 앱 설치 → [설치 안내](docs/android-install.md)
 - 가족 초대: 설정 → **가족 초대 링크 만들기** → 링크를 보내면 상대가 로그인 후 참여
+
+## 안드로이드 앱 (카드 알림 수집)
+
+- `android/`는 Capacitor 프로젝트입니다. 앱은 배포된 웹(`https://moa-ledger.pages.dev`)을 띄우고, 네이티브 코드는 알림 수집(`MoaListenerService`)과 전송(`UploadWorker`)만 합니다.
+- 로컬 명령: Capacitor CLI는 Node 24 이상이 필요합니다 (`npm run cap:sync`).
+- 빌드: GitHub Actions(`.github/workflows/android.yml`)가 Kotlin 단위 테스트와 APK 빌드를 합니다. `v*` 태그를 올리면 Releases에 APK가 붙습니다.
+- 서명: 저장소 비밀값 `MOA_KEYSTORE_B64`(keystore 파일 base64), `MOA_KEYSTORE_PASSWORD`. 없으면 debug 키로 서명되어 업데이트 설치가 안 됩니다.
