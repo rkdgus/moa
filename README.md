@@ -16,7 +16,7 @@ React + TypeScript + Vite, Tailwind CSS, TanStack Query, Recharts, Supabase(Post
    - `0001_schema.sql` → `0002_rls.sql` → `0003_rpc.sql`
 3. **Authentication → URL Configuration**
    - Site URL: 배포 주소 (예: `https://moa.pages.dev`)
-   - Redirect URLs: 배포 주소와 `http://localhost:5173/**`
+   - Redirect URLs: `https://(배포 주소)/**` 와 `http://localhost:5173/**` (초대 링크 `/invite/...`로 돌아오려면 `/**`가 필요해요)
 4. **Project Settings → API**에서 Project URL과 anon public key를 복사해 `.env`를 만듭니다.
 
    ```

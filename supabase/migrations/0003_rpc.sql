@@ -28,7 +28,7 @@ end $$;
 create function create_invite(p_household_id uuid) returns text
 language plpgsql security definer set search_path = public as $$
 declare
-  tok text := encode(gen_random_bytes(24), 'hex');
+  tok text := encode(extensions.gen_random_bytes(24), 'hex');
 begin
   if not is_member(p_household_id) then raise exception 'not_member'; end if;
   insert into invites (household_id, token, created_by, expires_at)
@@ -61,6 +61,12 @@ begin
   return inv.household_id;
 end $$;
 
-revoke execute on function create_household(text, text) from anon;
-revoke execute on function create_invite(uuid) from anon;
-revoke execute on function accept_invite(text, text) from anon;
+-- Postgres는 새 함수 실행 권한을 PUBLIC에 주므로, PUBLIC·anon에서 거두고 로그인 사용자에게만 준다.
+revoke execute on function create_household(text, text) from public, anon;
+revoke execute on function create_invite(uuid) from public, anon;
+revoke execute on function accept_invite(text, text) from public, anon;
+revoke execute on function is_member(uuid) from public, anon;
+grant execute on function create_household(text, text) to authenticated;
+grant execute on function create_invite(uuid) to authenticated;
+grant execute on function accept_invite(text, text) to authenticated;
+grant execute on function is_member(uuid) to authenticated;

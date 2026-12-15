@@ -29,3 +29,14 @@ test('budget page shows over-budget amount', () => {
   expect(screen.queryByRole('button', { name: '지난달 예산 가져오기' })).toBeNull()
   expect(screen.getAllByText('20,000원 초과')).toHaveLength(2) // 전체 + 식비
 })
+
+test('budget save failure shows an error', async () => {
+  const { upsertBudget } = await import('../../data/budgets')
+  vi.mocked(upsertBudget).mockRejectedValue(new Error('network'))
+  st.budgets = []
+  renderWithApp(<BudgetPage />, '/budgets?ym=2026-12')
+  await userEvent.click(screen.getByRole('button', { name: /카페/ }))
+  await userEvent.type(screen.getByLabelText('예산 금액'), '50000')
+  await userEvent.click(screen.getByRole('button', { name: '저장' }))
+  expect(await screen.findByText('저장하지 못했어요. 다시 시도해 주세요.')).toBeInTheDocument()
+})

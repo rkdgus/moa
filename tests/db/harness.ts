@@ -6,7 +6,8 @@ const MIGRATIONS = join(import.meta.dirname, '../../supabase/migrations')
 
 // Supabase가 제공하는 것들의 최소 스텁
 const SUPABASE_STUB = `
-create extension if not exists pgcrypto;
+create schema extensions;
+create extension if not exists pgcrypto with schema extensions;
 create schema auth;
 create table auth.users (id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$
@@ -14,7 +15,7 @@ create function auth.uid() returns uuid language sql stable as $$
 $$;
 create role anon nologin;
 create role authenticated nologin;
-grant usage on schema public, auth to anon, authenticated;
+grant usage on schema public, auth, extensions to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant execute on functions to anon, authenticated;

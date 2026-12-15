@@ -85,3 +85,15 @@ test('budget unique per month and category', async () => {
   await t.asUser(alice, (q) => q(ins, [hid, cat]))
   await expect(t.asUser(alice, (q) => q(ins, [hid, cat]))).rejects.toThrow()
 })
+
+test('member cannot change own role or move membership to another household', async () => {
+  const other = (await t.asUser(eve, (q) => q<{ id: string }>(`select create_household('남의집', '이브') as id`))).rows[0].id
+  // 역할 올리기
+  await t.asUser(bob, (q) => q(`update household_members set role = 'owner' where user_id = auth.uid()`)).catch(() => {})
+  // WHERE 없이 다른 장부로 옮기기 (탈취 시도)
+  await t.asUser(eve, (q) => q(`update household_members set household_id = $1, role = 'owner'`, [hid])).catch(() => {})
+  const rows = await t.db.query<{ user_id: string; household_id: string; role: string }>(
+    `select user_id, household_id, role from household_members where user_id in ($1, $2)`, [bob, eve])
+  expect(rows.rows.find((r) => r.user_id === bob)).toMatchObject({ household_id: hid, role: 'member' })
+  expect(rows.rows.find((r) => r.user_id === eve)).toMatchObject({ household_id: other, role: 'owner' })
+})

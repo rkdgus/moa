@@ -60,3 +60,10 @@ test('existing member accepting returns household without consuming invite', asy
 test('non-member cannot create invite', async () => {
   await expect(t.asUser(eve, (q) => q(`select create_invite($1)`, [hid]))).rejects.toThrow()
 })
+
+test('anon cannot execute RPCs', async () => {
+  for (const fn of ['create_household(text, text)', 'create_invite(uuid)', 'accept_invite(text, text)']) {
+    const r = await t.db.query<{ ok: boolean }>(`select has_function_privilege('anon', $1, 'execute') as ok`, [fn])
+    expect(r.rows[0].ok, fn).toBe(false)
+  }
+})

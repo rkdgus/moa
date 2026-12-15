@@ -30,6 +30,7 @@ export default function BudgetPage() {
   const { data: categories = [] } = useCategories()
   const [editing, setEditing] = useState<Category | null>(null)
   const [copyMsg, setCopyMsg] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   const rows = summarizeBudgets(budgets, txs, categories)
   const shown = new Set(rows.map((r) => r.category.id))
@@ -41,9 +42,14 @@ export default function BudgetPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['budgets'] })
 
   async function copyPrev() {
-    const n = await copyBudgetsFromPreviousMonth(householdId, ym)
-    setCopyMsg(n ? null : '지난달에 설정한 예산이 없어요')
-    await refresh()
+    setError(null)
+    try {
+      const n = await copyBudgetsFromPreviousMonth(householdId, ym)
+      setCopyMsg(n ? null : '지난달에 설정한 예산이 없어요')
+      await refresh()
+    } catch {
+      setError('예산을 가져오지 못했어요. 다시 시도해 주세요.')
+    }
   }
 
   return (
@@ -55,6 +61,8 @@ export default function BudgetPage() {
           {copyMsg && <p className="mt-2 text-amber-700">{copyMsg}</p>}
         </div>
       )}
+
+      {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
 
       {budgets.length > 0 && (
         <section className="mb-6 rounded-xl bg-teal-50 p-4">
@@ -104,6 +112,19 @@ function BudgetEditor({ category, current, onClose, onSave }: { category: Catego
   const trimmed = value.trim()
   const amount = trimmed === '0' ? 0 : parseAmountInput(value)
   const valid = trimmed === '' || amount !== null
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function save() {
+    setBusy(true)
+    setError(null)
+    try {
+      await onSave(trimmed === '' ? null : amount)
+    } catch {
+      setError('저장하지 못했어요. 다시 시도해 주세요.')
+      setBusy(false)
+    }
+  }
   return (
     <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/30" onClick={onClose}>
       <div role="dialog" aria-label={`${category.name} 예산`} className="w-full max-w-xl rounded-t-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
@@ -117,9 +138,10 @@ function BudgetEditor({ category, current, onClose, onSave }: { category: Catego
           onChange={(e) => setValue(e.target.value)}
         />
         <p className="mt-1 text-xs text-gray-500">비우고 저장하면 이 카테고리 예산이 삭제돼요.</p>
+        {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
         <div className="mt-4 flex gap-2">
           <Button variant="ghost" onClick={onClose}>취소</Button>
-          <Button className="flex-1" disabled={!valid} onClick={() => onSave(trimmed === '' ? null : amount)}>저장</Button>
+          <Button className="flex-1" disabled={!valid || busy} onClick={save}>저장</Button>
         </div>
       </div>
     </div>

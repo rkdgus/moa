@@ -15,18 +15,17 @@ alter table transactions enable row level security;
 alter table budgets enable row level security;
 
 -- 장부·멤버: 조회만 (생성·합류는 RPC로)
-create policy households_select on households for select using (is_member(id));
-create policy members_select on household_members for select using (is_member(household_id));
-create policy members_update_self on household_members for update
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy households_select on households for select to authenticated using (is_member(id));
+create policy members_select on household_members for select to authenticated using (is_member(household_id));
+-- 멤버 정보 변경도 RPC로만 (역할·장부 변경을 통한 권한 상승 방지)
 
 -- invites: 정책 없음 → 직접 접근 불가 (RPC로만)
 
-create policy categories_all on categories for all
+create policy categories_all on categories for all to authenticated
   using (is_member(household_id)) with check (is_member(household_id));
-create policy transactions_all on transactions for all
+create policy transactions_all on transactions for all to authenticated
   using (is_member(household_id)) with check (is_member(household_id));
-create policy budgets_all on budgets for all
+create policy budgets_all on budgets for all to authenticated
   using (is_member(household_id)) with check (is_member(household_id));
 
 -- 카테고리·예산이 같은 장부에 속하는지 확인
