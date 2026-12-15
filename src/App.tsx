@@ -24,16 +24,11 @@ function RequireAuth() {
   return <Outlet />
 }
 
-function SessionOnly() {
-  const { session } = useSession()
-  return session ? <Outlet /> : null
-}
-
 function RequireHousehold() {
   const { session } = useSession()
-  const userId = session!.user.id
+  const userId = session?.user.id
   const { household, members, loading } = useCurrentHousehold(userId)
-  if (loading) return <Loading />
+  if (!userId || loading) return <Loading />
   if (!household) return <Navigate to="/onboarding" replace />
   return (
     <HouseholdContext.Provider value={{ householdId: household.id, householdName: household.name, userId, members }}>
@@ -49,16 +44,14 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
-        <Route element={<SessionOnly />}>
-          <Route path="/onboarding" element={<OnboardingPage />} />
-          <Route path="/invite/:token" element={<InvitePage />} />
-          <Route element={<RequireHousehold />}>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/transactions" element={<TransactionListPage />} />
-            <Route path="/budgets" element={<BudgetPage />} />
-            <Route path="/stats" element={<StatsPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-          </Route>
+        <Route path="/onboarding" element={<OnboardingPage />} />
+        <Route path="/invite/:token" element={<InvitePage />} />
+        <Route element={<RequireHousehold />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/transactions" element={<TransactionListPage />} />
+          <Route path="/budgets" element={<BudgetPage />} />
+          <Route path="/stats" element={<StatsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

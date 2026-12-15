@@ -15,6 +15,7 @@ vi.mock('./data/household', () => ({
   createHousehold: vi.fn(),
   acceptInvite: vi.fn(),
   createInviteLink: vi.fn(),
+  SessionProvider: ({ children }: { children: React.ReactNode }) => children,
 }))
 vi.mock('./features/home/HomePage', () => ({ default: () => <div>HOME</div> }))
 

@@ -1,21 +1,29 @@
-import { useEffect, useState } from 'react'
+import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import type { Member } from '../lib/types'
 
-export function useSession(): { session: Session | null; loading: boolean } {
-  const [session, setSession] = useState<Session | null>(null)
-  const [loading, setLoading] = useState(true)
+interface SessionState {
+  session: Session | null
+  loading: boolean
+}
+
+const SessionContext = createContext<SessionState>({ session: null, loading: true })
+
+/** 로그인 세션을 한 곳에서 불러와 앱 전체에 공유한다 */
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<SessionState>({ session: null, loading: true })
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setLoading(false)
-    })
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    supabase.auth.getSession().then(({ data }) => setState({ session: data.session, loading: false }))
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setState({ session: s, loading: false }))
     return () => data.subscription.unsubscribe()
   }, [])
-  return { session, loading }
+  return createElement(SessionContext.Provider, { value: state }, children)
+}
+
+export function useSession(): SessionState {
+  return useContext(SessionContext)
 }
 
 export interface HouseholdInfo {
