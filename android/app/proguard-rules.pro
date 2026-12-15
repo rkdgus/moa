@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# moa: 알림 리스너·플러그인·작업자는 이름으로 불린다
+-keep class com.moa.ledger.** { *; }
