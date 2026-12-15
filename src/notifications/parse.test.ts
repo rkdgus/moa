@@ -105,3 +105,22 @@ test('merchant excludes amount and installment when date comes first', () => {
 test('issuer detected from card app package name', () => {
   expect(parseNotification(raw({ packageName: 'com.kbcard.cxh.appcard', title: 'KB Pay', body: '승인 12,000원 일시불 12/15 14:30 스타벅스' }))).toMatchObject({ kind: 'approval', issuer: 'kb' })
 })
+
+test.each([
+  ['신한카드', 'shinhan'], ['현대카드', 'hyundai'], ['우리카드', 'woori'], ['하나카드', 'hana'], ['BC카드', 'bc'], ['비씨카드', 'bc'],
+])('KakaoTalk %s approval is recognized', (name, issuer) => {
+  const r = parseNotification(raw({ packageName: 'com.kakao.talk', title: name, body: `[Web발신]\n${name}(9876)승인 홍*동\n8,500원 일시불\n12/15 14:30 김밥천국` }))
+  expect(r).toMatchObject({ kind: 'approval', issuer, amount: 8500, merchant: '김밥천국', last4: '9876' })
+})
+
+test.each([
+  ['com.shcard.smartpay', 'shinhan'], ['com.hyundaicard.appcard', 'hyundai'], ['com.wooricard.smartapp', 'woori'],
+  ['com.hanaskcard.paycla', 'hana'], ['com.bccard.bcpaybooc', 'bc'],
+])('card app package %s maps to %s without issuer name in text', (packageName, issuer) => {
+  const r = parseNotification(raw({ packageName, title: '결제 알림', body: '승인 8,500원 일시불\n12/15 14:30 김밥천국' }))
+  expect(r).toMatchObject({ kind: 'approval', issuer, amount: 8500 })
+})
+
+test('NH BC-branded card stays NH', () => {
+  expect(parseNotification(raw({ packageName: 'com.kakao.talk', title: 'NH농협카드', body: 'NH농협BC카드(1111)승인 5,000원 일시불 12/15 14:30 GS25' }))).toMatchObject({ issuer: 'nh' })
+})

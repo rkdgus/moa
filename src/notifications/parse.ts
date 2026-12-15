@@ -1,6 +1,9 @@
-export type Issuer = 'samsung' | 'lotte' | 'kb' | 'nh'
+export type Issuer = 'samsung' | 'lotte' | 'kb' | 'nh' | 'shinhan' | 'hyundai' | 'woori' | 'hana' | 'bc'
 
-export const ISSUER_NAMES: Record<Issuer, string> = { samsung: '삼성카드', lotte: '롯데카드', kb: '국민카드', nh: '농협카드' }
+export const ISSUER_NAMES: Record<Issuer, string> = {
+  samsung: '삼성카드', lotte: '롯데카드', kb: '국민카드', nh: '농협카드',
+  shinhan: '신한카드', hyundai: '현대카드', woori: '우리카드', hana: '하나카드', bc: 'BC카드',
+}
 
 export interface RawNotification {
   id: string
@@ -35,7 +38,13 @@ const ISSUER_PATTERNS: Array<[Issuer, RegExp]> = [
   ['samsung', /삼성\s*카드/],
   ['lotte', /롯데\s*카드/],
   ['kb', /KB\s*국민|국민\s*카드|KB\s*카드/i],
-  ['nh', /NH\s*(농협)?\s*카드|농협\s*카드|NH\s*pay/i],
+  ['nh', /NH\s*(농협)?\s*(BC)?\s*카드|농협\s*(BC)?\s*카드|NH\s*pay/i],
+  ['shinhan', /신한\s*카드/],
+  ['hyundai', /현대\s*카드/],
+  ['woori', /우리\s*카드/],
+  ['hana', /하나\s*카드/],
+  // BC 브랜드를 다는 은행 카드(NH농협BC 등)가 있어 맨 마지막에 본다
+  ['bc', /BC\s*카드|비씨\s*카드/i],
 ]
 
 /** 카드사 앱 패키지 → 카드사 (알림 문구에 카드사 이름이 없어도 판별) */
@@ -48,6 +57,16 @@ export const CARD_APP_PACKAGES: Record<string, Issuer> = {
   'nh.smart.card': 'nh',
   'nh.smart.nhallonepay': 'nh',
   'com.nh.cashcardapp': 'nh',
+  // 아래 패키지 이름은 실제 기기에서 아직 확인 전 (문구에 카드사 이름이 있으면 그걸로도 판별)
+  'com.shcard.smartpay': 'shinhan',
+  'com.shinhancard.smartshinhan': 'shinhan',
+  'com.hyundaicard.appcard': 'hyundai',
+  'com.wooricard.smartapp': 'woori',
+  'com.wooricard.wpay': 'woori',
+  'com.hanaskcard.paycla': 'hana',
+  'com.hanaskcard.rocomo.potal': 'hana',
+  'com.bccard.bcpaybooc': 'bc',
+  'kvp.jjy.MispAndroid320': 'bc',
 }
 
 const KST_MS = 9 * 3600 * 1000

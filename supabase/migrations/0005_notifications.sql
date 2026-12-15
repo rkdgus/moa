@@ -4,7 +4,7 @@ create table cards (
   id uuid primary key default gen_random_uuid(),
   household_id uuid not null references households(id) on delete cascade,
   owner_id uuid references auth.users(id) on delete set null,
-  issuer text not null check (issuer in ('samsung', 'lotte', 'kb', 'nh')),
+  issuer text not null check (issuer in ('samsung', 'lotte', 'kb', 'nh', 'shinhan', 'hyundai', 'woori', 'hana', 'bc')),
   last4 text check (last4 ~ '^\d{4}$'),
   nickname text,
   created_at timestamptz not null default now()
@@ -50,7 +50,7 @@ create table merchant_rules (
 
 alter table transactions
   add column card_id uuid references cards(id) on delete set null,
-  add column card_issuer text check (card_issuer in ('samsung', 'lotte', 'kb', 'nh')),
+  add column card_issuer text check (card_issuer in ('samsung', 'lotte', 'kb', 'nh', 'shinhan', 'hyundai', 'woori', 'hana', 'bc')),
   add column card_last4 text,
   add column raw_notification_id uuid unique references raw_notifications(id) on delete set null,
   add column approval_no text,
@@ -148,5 +148,6 @@ grant execute on function claim_notifications(uuid, int) to authenticated;
 insert into cards (household_id, issuer, nickname)
 select h.id, c.issuer, c.nickname
 from households h
-cross join (values ('samsung', '삼성카드'), ('lotte', '롯데카드'), ('kb', '국민카드'), ('nh', '농협카드')) as c(issuer, nickname)
+cross join (values ('samsung', '삼성카드'), ('lotte', '롯데카드'), ('kb', '국민카드'), ('nh', '농협카드'),
+  ('shinhan', '신한카드'), ('hyundai', '현대카드'), ('woori', '우리카드'), ('hana', '하나카드'), ('bc', 'BC카드')) as c(issuer, nickname)
 where not exists (select 1 from cards x where x.household_id = h.id and x.issuer = c.issuer);

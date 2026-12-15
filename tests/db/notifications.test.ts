@@ -127,6 +127,6 @@ test('migration seeds one card per issuer for households that existed before it'
   await fresh.db.exec(sql.slice(sql.indexOf('-- 기존 가계부마다')))
   const r = await fresh.db.query<{ issuer: string; owner_id: string | null }>(`select issuer, owner_id from cards where household_id = $1 order by issuer`, [h])
   expect(r.rows).toEqual([
-    { issuer: 'kb', owner_id: null }, { issuer: 'lotte', owner_id: null }, { issuer: 'nh', owner_id: null }, { issuer: 'samsung', owner_id: null },
+    ...['bc', 'hana', 'hyundai', 'kb', 'lotte', 'nh', 'samsung', 'shinhan', 'woori'].map((issuer) => ({ issuer, owner_id: null })),
   ])
 })

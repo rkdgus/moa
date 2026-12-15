@@ -29,7 +29,7 @@ export interface Card {
   id: string
   household_id: string
   owner_id: string | null
-  issuer: 'samsung' | 'lotte' | 'kb' | 'nh'
+  issuer: 'samsung' | 'lotte' | 'kb' | 'nh' | 'shinhan' | 'hyundai' | 'woori' | 'hana' | 'bc'
   last4: string | null
   nickname: string | null
 }
