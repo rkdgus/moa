@@ -85,6 +85,12 @@ export async function signInWithEmail(email: string, next: string): Promise<void
   if (error) throw new Error(error.message)
 }
 
+/** 메일의 로그인 코드로 로그인 (안드로이드 앱처럼 메일 링크가 앱으로 돌아오지 않을 때) */
+export async function verifyEmailCode(email: string, code: string): Promise<void> {
+  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
+  if (error) throw new Error(error.message)
+}
+
 export async function signOut(): Promise<void> {
   await supabase.auth.signOut()
 }
