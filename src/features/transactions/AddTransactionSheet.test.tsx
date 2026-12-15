@@ -8,6 +8,7 @@ import { renderWithApp, cat } from '../../test-utils'
 vi.mock('../../data/transactions', () => ({
   addTransaction: vi.fn().mockResolvedValue({}),
   updateTransaction: vi.fn(),
+  confirmTransaction: vi.fn().mockResolvedValue(undefined),
   deleteTransaction: vi.fn(),
 }))
 vi.mock('../../data/categories', () => ({
@@ -55,4 +56,16 @@ test('backspace removes last digit', async () => {
   await typeAmount('123')
   await userEvent.click(screen.getByRole('button', { name: '지우기' }))
   expect(screen.getByText('12원')).toBeInTheDocument()
+})
+
+test('pending row without amount needs amount, then confirms via confirmTransaction', async () => {
+  const { confirmTransaction } = await import('../../data/transactions')
+  const { tx } = await import('../../test-utils')
+  const t = tx({ id: 'p1', amount: null, status: 'pending', source: 'notification', merchant: 'NETFLIX.COM', memo: 'USD 12.99', category_id: 'c-food' })
+  renderWithApp(<AddTransactionSheet onClose={() => {}} initial={t} />)
+  expect(screen.getByText('카드 알림으로 들어온 내역이에요 · NETFLIX.COM')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '확인' })).toBeDisabled()
+  await typeAmount('17000')
+  await userEvent.click(screen.getByRole('button', { name: '확인' }))
+  expect(confirmTransaction).toHaveBeenCalledWith(t, expect.objectContaining({ amount: 17000, category_id: 'c-food', type: 'expense' }))
 })

@@ -3,14 +3,16 @@ import { supabase } from '../lib/supabase'
 import { monthRange, type YearMonth } from '../lib/month'
 import type { Transaction, TxType } from '../lib/types'
 import { useHousehold } from '../app/HouseholdContext'
+import { normalizeMerchant } from '../notifications/merchant'
 
-const COLS = 'id, household_id, occurred_at, amount, type, category_id, memo, merchant, author_id, source, status, created_at, updated_at'
+const COLS = 'id, household_id, occurred_at, amount, type, category_id, memo, merchant, author_id, source, status, created_at, updated_at, card_id, card_issuer, card_last4, installment_plan_id, installment_seq, original_currency, original_amount'
 
 export async function listTransactionsBetween(householdId: string, fromYm: YearMonth, toYm: YearMonth): Promise<Transaction[]> {
   const { data, error } = await supabase
     .from('transactions')
     .select(COLS)
     .eq('household_id', householdId)
+    .is('cancelled_at', null)
     .gte('occurred_at', monthRange(fromYm).start)
     .lt('occurred_at', monthRange(toYm).end)
     .order('occurred_at', { ascending: false })
@@ -75,4 +77,26 @@ export async function updateTransaction(id: string, patch: TransactionPatch): Pr
 export async function deleteTransaction(id: string): Promise<void> {
   const { error } = await supabase.from('transactions').delete().eq('id', id)
   if (error) throw new Error(error.message)
+}
+
+export type ConfirmPatch = Pick<Transaction, 'type' | 'amount' | 'category_id' | 'memo' | 'occurred_at'>
+
+/**
+ * 내역 저장·확정. 가맹점이 있으면 가맹점→카테고리 규칙을 배우고,
+ * 할부 회차면 같은 할부의 모든 회차에 카테고리를 적용한다.
+ */
+export async function confirmTransaction(t: Transaction, patch: ConfirmPatch): Promise<void> {
+  const { error } = await supabase.from('transactions').update({ ...patch, status: 'confirmed' }).eq('id', t.id)
+  if (error) throw new Error(error.message)
+  if (t.merchant && patch.category_id && patch.type === 'expense') {
+    const { error: e2 } = await supabase.from('merchant_rules').upsert(
+      { household_id: t.household_id, merchant_key: normalizeMerchant(t.merchant), category_id: patch.category_id, updated_at: new Date().toISOString() },
+      { onConflict: 'household_id,merchant_key' },
+    )
+    if (e2) throw new Error(e2.message)
+  }
+  if (t.installment_plan_id && patch.category_id) {
+    const { error: e3 } = await supabase.from('transactions').update({ category_id: patch.category_id }).eq('installment_plan_id', t.installment_plan_id)
+    if (e3) throw new Error(e3.message)
+  }
 }

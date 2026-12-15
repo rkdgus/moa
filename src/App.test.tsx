@@ -18,6 +18,7 @@ vi.mock('./data/household', () => ({
   SessionProvider: ({ children }: { children: React.ReactNode }) => children,
 }))
 vi.mock('./features/home/HomePage', () => ({ default: () => <div>HOME</div> }))
+vi.mock('./app/useNotificationProcessor', () => ({ useNotificationProcessor: () => async () => {} }))
 
 function renderAt(path: string) {
   return render(

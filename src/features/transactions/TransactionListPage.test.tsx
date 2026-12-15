@@ -46,3 +46,9 @@ test('pending filter from query string', () => {
   expect(screen.getByText('스타벅스')).toBeInTheDocument()
   expect(screen.queryByText('점심')).toBeNull()
 })
+
+test('row without amount shows 금액 입력 필요', () => {
+  rows.list = [tx({ id: 'z', amount: null, status: 'pending', merchant: 'NETFLIX.COM', memo: 'USD 12.99' })]
+  renderWithApp(<TransactionListPage />, '/transactions?ym=2026-12')
+  expect(screen.getByText('금액 입력 필요')).toBeInTheDocument()
+})

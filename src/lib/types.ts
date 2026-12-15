@@ -6,7 +6,7 @@ export interface Transaction {
   id: string
   household_id: string
   occurred_at: string
-  amount: number
+  amount: number | null
   type: TxType
   category_id: string | null
   memo: string | null
@@ -16,6 +16,22 @@ export interface Transaction {
   status: TxStatus
   created_at: string
   updated_at: string
+  card_id?: string | null
+  card_issuer?: string | null
+  card_last4?: string | null
+  installment_plan_id?: string | null
+  installment_seq?: number | null
+  original_currency?: string | null
+  original_amount?: number | null
+}
+
+export interface Card {
+  id: string
+  household_id: string
+  owner_id: string | null
+  issuer: 'samsung' | 'lotte' | 'kb' | 'nh' | 'shinhan' | 'hyundai' | 'woori' | 'hana' | 'bc'
+  last4: string | null
+  nickname: string | null
 }
 
 export interface Category {

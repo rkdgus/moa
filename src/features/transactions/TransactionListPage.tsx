@@ -73,7 +73,7 @@ export default function TransactionListPage() {
       {!isLoading && groups.length === 0 && <p className="py-10 text-center text-gray-400">내역이 없어요</p>}
 
       {groups.map(([day, items]) => {
-        const net = items.reduce((s, t) => s + (t.type === 'expense' ? -t.amount : t.amount), 0)
+        const net = items.reduce((s, t) => (t.amount === null ? s : s + (t.type === 'expense' ? -t.amount : t.amount)), 0)
         return (
           <section key={day} className="mb-4">
             <h2 className="flex justify-between border-b border-gray-100 pb-1 text-sm text-gray-500">

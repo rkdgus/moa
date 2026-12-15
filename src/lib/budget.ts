@@ -24,7 +24,7 @@ export interface BudgetRow {
 export function summarizeBudgets(budgets: Budget[], txs: Transaction[], categories: Category[]): BudgetRow[] {
   const spentBy = new Map<string, number>()
   for (const t of txs) {
-    if (t.type !== 'expense' || !t.category_id) continue
+    if (t.type !== 'expense' || !t.category_id || t.amount === null) continue
     spentBy.set(t.category_id, (spentBy.get(t.category_id) ?? 0) + t.amount)
   }
   const budgetBy = new Map(budgets.map((b) => [b.category_id, b.amount]))

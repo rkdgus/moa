@@ -3,6 +3,7 @@ import { useCurrentHousehold, useSession } from './data/household'
 import { HouseholdContext } from './app/HouseholdContext'
 import BottomNav from './components/BottomNav'
 import AddFab from './features/transactions/AddFab'
+import { useNotificationProcessor } from './app/useNotificationProcessor'
 import LoginPage from './features/auth/LoginPage'
 import OnboardingPage from './features/household/OnboardingPage'
 import InvitePage from './features/household/InvitePage'
@@ -24,6 +25,11 @@ function RequireAuth() {
   return <Outlet />
 }
 
+function NotificationProcessor() {
+  useNotificationProcessor()
+  return null
+}
+
 function RequireHousehold() {
   const { session } = useSession()
   const userId = session?.user.id
@@ -32,6 +38,7 @@ function RequireHousehold() {
   if (!household) return <Navigate to="/onboarding" replace />
   return (
     <HouseholdContext.Provider value={{ householdId: household.id, householdName: household.name, userId, members }}>
+      <NotificationProcessor />
       <Outlet />
       <AddFab />
       <BottomNav />

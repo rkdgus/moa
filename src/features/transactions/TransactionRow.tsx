@@ -3,6 +3,7 @@ import type { Category, Member, Transaction } from '../../lib/types'
 import { memberName } from '../../app/HouseholdContext'
 
 export function signedAmount(t: Transaction): string {
+  if (t.amount === null) return '금액 입력 필요'
   return `${t.type === 'expense' ? '-' : '+'}${formatKRW(t.amount)}`
 }
 
@@ -20,7 +21,7 @@ export default function TransactionRow({ t, category, members, onClick }: { t: T
           </span>
           <span className="block truncate text-xs text-gray-500">{sub}</span>
         </span>
-        <span className={`font-semibold tabular-nums ${t.type === 'expense' ? 'text-red-600' : 'text-blue-600'}`}>{signedAmount(t)}</span>
+        <span className={`font-semibold tabular-nums ${t.amount === null ? 'text-amber-700 text-sm' : t.type === 'expense' ? 'text-red-600' : 'text-blue-600'}`}>{signedAmount(t)}</span>
       </button>
     </li>
   )

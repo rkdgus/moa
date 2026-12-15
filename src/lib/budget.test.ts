@@ -29,3 +29,8 @@ test('summarizeBudgets counts pending expenses and ignores income', () => {
     ['cafe', null, 5000, 'none'],
   ])
 })
+
+test('summarizeBudgets skips null amounts', () => {
+  const rows = summarizeBudgets([], [tx({ category_id: 'food', amount: null, status: 'pending' }), tx({ category_id: 'food', amount: 500 })], [cat('food', '식비')])
+  expect(rows[0].spent).toBe(500)
+})
