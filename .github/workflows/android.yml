@@ -68,3 +68,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/moa-${GITHUB_REF_NAME}.apk" --title "moa $GITHUB_REF_NAME" --notes "안드로이드 설치 파일. 설치 방법: docs/android-install.md" || gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/moa-${GITHUB_REF_NAME}.apk" --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+# red check
