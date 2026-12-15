@@ -2,7 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-const MIGRATIONS = join(__dirname, '../../supabase/migrations')
+const MIGRATIONS = join(import.meta.dirname, '../../supabase/migrations')
 
 // Supabase가 제공하는 것들의 최소 스텁
 const SUPABASE_STUB = `

@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { useQuery } from '@tanstack/react-query'
+import { supabase } from '../lib/supabase'
+import type { Member } from '../lib/types'
+
+export function useSession(): { session: Session | null; loading: boolean } {
+  const [session, setSession] = useState<Session | null>(null)
+  const [loading, setLoading] = useState(true)
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      setLoading(false)
+    })
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+  return { session, loading }
+}
+
+export interface HouseholdInfo {
+  household: { id: string; name: string } | null
+  members: Member[]
+  loading: boolean
+}
+
+/** 사용자가 가장 최근에 합류한 장부 (1단계는 장부 1개 사용을 가정) */
+export function useCurrentHousehold(userId: string | undefined): HouseholdInfo {
+  const q = useQuery({
+    queryKey: ['household', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const { data: mine, error } = await supabase
+        .from('household_members')
+        .select('household_id, households(id, name)')
+        .eq('user_id', userId!)
+        .order('created_at', { ascending: false })
+        .limit(1)
+      if (error) throw error
+      const row = mine?.[0] as unknown as { households: { id: string; name: string } } | undefined
+      if (!row) return { household: null, members: [] as Member[] }
+      const { data: members, error: e2 } = await supabase
+        .from('household_members')
+        .select('household_id, user_id, role, display_name')
+        .eq('household_id', row.households.id)
+        .order('created_at')
+      if (e2) throw e2
+      return { household: row.households, members: (members ?? []) as Member[] }
+    },
+  })
+  return { household: q.data?.household ?? null, members: q.data?.members ?? [], loading: !!userId && q.isLoading }
+}
+
+export async function createHousehold(name: string, displayName: string): Promise<string> {
+  const { data, error } = await supabase.rpc('create_household', { p_name: name, p_display_name: displayName })
+  if (error) throw new Error(error.message)
+  return data as string
+}
+
+export async function createInviteLink(householdId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('create_invite', { p_household_id: householdId })
+  if (error) throw new Error(error.message)
+  return `${location.origin}/invite/${data}`
+}
+
+export async function acceptInvite(token: string, displayName: string): Promise<string> {
+  const { data, error } = await supabase.rpc('accept_invite', { p_token: token, p_display_name: displayName })
+  if (error) throw new Error(error.message)
+  return data as string
+}
+
+export async function signInWithEmail(email: string, next: string): Promise<void> {
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: `${location.origin}${next}` },
+  })
+  if (error) throw new Error(error.message)
+}
+
+export async function signOut(): Promise<void> {
+  await supabase.auth.signOut()
+}
