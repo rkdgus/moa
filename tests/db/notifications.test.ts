@@ -1,0 +1,84 @@
+import { beforeEach, expect, test } from 'vitest'
+import { createTestDb, type TestDb } from './harness'
+
+let t: TestDb
+let alice: string, bob: string, eve: string, hid: string
+
+const ingest = (uid: string, body = 'KB국민카드1234승인 홍*동 12,000원 일시불 12/15 14:30 스타벅스', at = '2026-12-15T05:30:10Z') =>
+  t.asUser(uid, (q) => q<{ id: string }>(`select ingest_notification($1, 'com.kbcard.cxh.appcard', 'KB국민카드', $2, $3) as id`, [hid, body, at]))
+    .then((r) => r.rows[0].id)
+
+beforeEach(async () => {
+  t = await createTestDb()
+  ;[alice, bob, eve] = [await t.newUser(), await t.newUser(), await t.newUser()]
+  hid = (await t.asUser(alice, (q) => q<{ id: string }>(`select create_household('우리집', '엄마') as id`))).rows[0].id
+  const token = (await t.asUser(alice, (q) => q<{ t: string }>(`select create_invite($1) as t`, [hid]))).rows[0].t
+  await t.asUser(bob, (q) => q(`select accept_invite($1, '아빠')`, [token]))
+})
+
+test('ingest dedups identical notification (same minute)', async () => {
+  const a = await ingest(alice)
+  const b = await ingest(alice, undefined, '2026-12-15T05:30:50Z')
+  expect(b).toBe(a)
+  const c = await ingest(alice, undefined, '2026-12-15T05:40:00Z')
+  expect(c).not.toBe(a)
+  const r = await t.asUser(alice, (q) => q<{ device_user_id: string; status: string }>(`select device_user_id, status from raw_notifications where id = $1`, [a]))
+  expect(r.rows[0]).toEqual({ device_user_id: alice, status: 'new' })
+})
+
+test('non-member cannot ingest', async () => {
+  await expect(ingest(eve)).rejects.toThrow()
+})
+
+test('claim returns each row once across two users', async () => {
+  await ingest(alice)
+  await ingest(alice, '삼성카드(5678)승인 3,000원 일시불 12/15 15:00 GS25')
+  const first = await t.asUser(alice, (q) => q<{ id: string }>(`select id from claim_notifications($1)`, [hid]))
+  const second = await t.asUser(bob, (q) => q<{ id: string }>(`select id from claim_notifications($1)`, [hid]))
+  expect(first.rows).toHaveLength(2)
+  expect(second.rows).toHaveLength(0)
+})
+
+test('stale processing is reclaimed', async () => {
+  const id = await ingest(alice)
+  await t.asUser(alice, (q) => q(`select claim_notifications($1)`, [hid]))
+  await t.db.query(`update raw_notifications set claimed_at = now() - interval '6 minutes' where id = $1`, [id])
+  const again = await t.asUser(bob, (q) => q<{ id: string }>(`select id from claim_notifications($1)`, [hid]))
+  expect(again.rows.map((r) => r.id)).toEqual([id])
+})
+
+test('non-member cannot claim or read raw notifications', async () => {
+  await ingest(alice)
+  await expect(t.asUser(eve, (q) => q(`select * from claim_notifications($1)`, [hid]))).rejects.toThrow()
+  const r = await t.asUser(eve, (q) => q(`select * from raw_notifications`)).then((x) => x.rows.length).catch(() => 0)
+  expect(r).toBe(0)
+})
+
+test('amount null only allowed for pending', async () => {
+  const ins = (status: string) =>
+    t.asUser(alice, (q) => q(`insert into transactions (household_id, occurred_at, amount, type, status) values ($1, now(), null, 'expense', $2)`, [hid, status]))
+  await expect(ins('pending')).resolves.toBeDefined()
+  await expect(ins('confirmed')).rejects.toThrow()
+})
+
+test('cards: member can add, deleting card keeps transactions', async () => {
+  const card = (await t.asUser(alice, (q) => q<{ id: string }>(
+    `insert into cards (household_id, owner_id, issuer, last4, nickname) values ($1, $2, 'kb', '1234', '국민') returning id`, [hid, bob]))).rows[0].id
+  const tx = (await t.asUser(alice, (q) => q<{ id: string }>(
+    `insert into transactions (household_id, occurred_at, amount, type, card_id) values ($1, now(), 1000, 'expense', $2) returning id`, [hid, card]))).rows[0].id
+  await t.asUser(bob, (q) => q(`delete from cards where id = $1`, [card]))
+  const r = await t.asUser(alice, (q) => q<{ card_id: string | null }>(`select card_id from transactions where id = $1`, [tx]))
+  expect(r.rows).toEqual([{ card_id: null }])
+  await expect(t.asUser(alice, (q) => q(`insert into cards (household_id, owner_id, issuer, last4) values ($1, $2, 'kb', '12a4')`, [hid, bob]))).rejects.toThrow()
+})
+
+test('merchant rules and installment plans are member-only', async () => {
+  const cat = (await t.asUser(alice, (q) => q<{ id: string }>(`select id from categories where name = '카페·간식'`))).rows[0].id
+  await t.asUser(alice, (q) => q(`insert into merchant_rules (household_id, merchant_key, category_id) values ($1, '스타벅스', $2)`, [hid, cat]))
+  await t.asUser(alice, (q) => q(`insert into installment_plans (household_id, merchant, total_amount, months, approved_at) values ($1, '노트북', 1200000, 12, now())`, [hid]))
+  for (const table of ['merchant_rules', 'installment_plans']) {
+    expect((await t.asUser(bob, (q) => q(`select * from ${table}`))).rows.length, table).toBe(1)
+    const n = await t.asUser(eve, (q) => q(`select * from ${table}`)).then((x) => x.rows.length).catch(() => 0)
+    expect(n, table).toBe(0)
+  }
+})
