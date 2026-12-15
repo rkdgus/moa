@@ -13,7 +13,7 @@ React + TypeScript + Vite, Tailwind CSS, TanStack Query, Recharts, Supabase(Post
 
 1. [Supabase](https://supabase.com)에서 새 프로젝트를 만듭니다 (리전: Seoul 추천).
 2. **SQL Editor**에서 `supabase/migrations/` 파일을 번호 순서대로 하나씩 실행합니다.
-   - `0001_schema.sql` → `0002_rls.sql` → `0003_rpc.sql`
+   - `0001_schema.sql` → `0002_rls.sql` → `0003_rpc.sql` → `0004_grants.sql`
 3. **Authentication → URL Configuration**
    - Site URL: 배포 주소 (예: `https://moa.pages.dev`)
    - Redirect URLs: `https://(배포 주소)/**` 와 `http://localhost:5173/**` (초대 링크 `/invite/...`로 돌아오려면 `/**`가 필요해요)

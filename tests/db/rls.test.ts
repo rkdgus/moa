@@ -14,6 +14,16 @@ async function addTx(uid: string, h: string, amount = 12000, categoryId: string 
   )
 }
 
+/** 보이는 행 수. 권한 자체가 없으면(permission denied) 0으로 본다. */
+async function visibleRows(uid: string | null, table: string) {
+  try {
+    return (await t.asUser(uid, (q) => q(`select * from ${table}`))).rows.length
+  } catch (e) {
+    if (e instanceof Error && /permission denied/.test(e.message)) return 0
+    throw e
+  }
+}
+
 beforeEach(async () => {
   t = await createTestDb()
   alice = await t.newUser()
@@ -27,16 +37,14 @@ beforeEach(async () => {
 test('non-member cannot read household data', async () => {
   await addTx(alice, hid)
   for (const table of ['households', 'household_members', 'transactions', 'categories', 'budgets', 'invites']) {
-    const r = await t.asUser(eve, (q) => q(`select * from ${table}`))
-    expect(r.rows, table).toHaveLength(0)
+    expect(await visibleRows(eve, table), table).toBe(0)
   }
 })
 
 test('anon sees nothing', async () => {
   await addTx(alice, hid)
   for (const table of ['households', 'transactions', 'categories']) {
-    const r = await t.asUser(null, (q) => q(`select * from ${table}`))
-    expect(r.rows, table).toHaveLength(0)
+    expect(await visibleRows(null, table), table).toBe(0)
   }
 })
 
@@ -96,4 +104,11 @@ test('member cannot change own role or move membership to another household', as
     `select user_id, household_id, role from household_members where user_id in ($1, $2)`, [bob, eve])
   expect(rows.rows.find((r) => r.user_id === bob)).toMatchObject({ household_id: hid, role: 'member' })
   expect(rows.rows.find((r) => r.user_id === eve)).toMatchObject({ household_id: other, role: 'owner' })
+})
+
+test('member can read own household rows (table grants exist)', async () => {
+  await addTx(alice, hid)
+  for (const table of ['households', 'household_members', 'transactions', 'categories']) {
+    expect(await visibleRows(bob, table), table).toBeGreaterThan(0)
+  }
 })

@@ -17,8 +17,6 @@ create role anon nologin;
 create role authenticated nologin;
 grant usage on schema public, auth, extensions to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
-alter default privileges in schema public grant all on tables to anon, authenticated;
-alter default privileges in schema public grant execute on functions to anon, authenticated;
 `
 
 export interface TestDb {
