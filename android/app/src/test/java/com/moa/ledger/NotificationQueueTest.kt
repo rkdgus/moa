@@ -34,4 +34,10 @@ class NotificationQueueTest {
         NotificationQueue(tmp.root).add(n(7))
         assertEquals(listOf(n(7)), NotificationQueue(tmp.root).peekAll().map { it.second })
     }
+
+    @Test fun twoInstancesInTheSameMillisecondKeepBoth() {
+        val a = NotificationQueue(tmp.root); val b = NotificationQueue(tmp.root)
+        a.add(n(1)); b.add(n(2))
+        assertEquals(2, NotificationQueue(tmp.root).size())
+    }
 }

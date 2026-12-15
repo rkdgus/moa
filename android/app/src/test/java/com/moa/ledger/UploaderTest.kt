@@ -11,7 +11,7 @@ class UploaderTest {
 
     @Test fun postsToRpcWithHeadersAndEscapedJson() {
         var url = ""; var headers = emptyMap<String, String>(); var body = ""
-        val up = Uploader { u, h, b -> url = u; headers = h; body = b; 201 }
+        val up = Uploader { u, h, b -> url = u; headers = h; body = b; Uploader.Response(201, "") }
         assertEquals(Uploader.Result.SENT, up.send(cfg, note))
         assertEquals("https://x.supabase.co/rest/v1/rpc/ingest_notification_with_key", url)
         assertEquals("anon", headers["apikey"])
@@ -25,19 +25,29 @@ class UploaderTest {
     }
 
     @Test fun serverErrorsAndNetworkFailuresRetry() {
-        assertEquals(Uploader.Result.RETRY, Uploader { _, _, _ -> 503 }.send(cfg, note))
-        assertEquals(Uploader.Result.RETRY, Uploader { _, _, _ -> 429 }.send(cfg, note))
+        assertEquals(Uploader.Result.RETRY, Uploader { _, _, _ -> Uploader.Response(503, "") }.send(cfg, note))
+        assertEquals(Uploader.Result.RETRY, Uploader { _, _, _ -> Uploader.Response(429, "") }.send(cfg, note))
         assertEquals(Uploader.Result.RETRY, Uploader { _, _, _ -> throw IOException("offline") }.send(cfg, note))
     }
 
-    @Test fun rejectedRequestsAreDropped() {
-        assertEquals(Uploader.Result.DROP, Uploader { _, _, _ -> 401 }.send(cfg, note))
-        assertEquals(Uploader.Result.DROP, Uploader { _, _, _ -> 400 }.send(cfg, note))
+    @Test fun authAndMissingFunctionKeepTheQueue() {
+        // 공개 키 교체(401/403)나 서버 함수 배포 전(404)에는 버리지 않고 나중에 다시 보낸다
+        for (code in listOf(401, 403, 404)) assertEquals(Uploader.Result.RETRY, Uploader { _, _, _ -> Uploader.Response(code, "") }.send(cfg, note))
+    }
+
+    @Test fun revokedKeyIsReportedSeparately() {
+        val r = Uploader { _, _, _ -> Uploader.Response(400, "{\"code\":\"P0001\",\"message\":\"invalid_device_key\"}") }.send(cfg, note)
+        assertEquals(Uploader.Result.REVOKED, r)
+    }
+
+    @Test fun notAllowedPackageIsDropped() {
+        val r = Uploader { _, _, _ -> Uploader.Response(400, "{\"message\":\"package_not_allowed\"}") }.send(cfg, note)
+        assertEquals(Uploader.Result.DROP, r)
     }
 
     @Test fun controlCharactersAreEscaped() {
         var body = ""
-        Uploader { _, _, b -> body = b; 200 }.send(cfg, note.copy(body = "a\tb\u0001c\\d"))
+        Uploader { _, _, b -> body = b; Uploader.Response(200, "") }.send(cfg, note.copy(body = "a\tb\u0001c\\d"))
         assertTrue(body, body.contains("\"p_body\":\"a\\tb\\u0001c\\\\d\""))
     }
 }
