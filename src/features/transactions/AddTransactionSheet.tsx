@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { addTransaction, deleteTransaction, updateTransaction } from '../../data/transactions'
+import { addTransaction, confirmTransaction, deleteTransaction } from '../../data/transactions'
 import { useCategories } from '../../data/categories'
 import { useHousehold } from '../../app/HouseholdContext'
 import { formatKRW, parseAmountInput } from '../../lib/money'
@@ -53,9 +53,7 @@ export default function AddTransactionSheet({ onClose, initial }: { onClose: () 
     if (!amount) return
     if (initial) {
       const occurred_at = date === toKstDate(initial.occurred_at) ? initial.occurred_at : occurredAtFor(date, new Date().toISOString())
-      return run(() =>
-        updateTransaction(initial.id, { type, amount, category_id: categoryId, memo: memo || null, occurred_at, status: 'confirmed' }),
-      )
+      return run(() => confirmTransaction(initial, { type, amount, category_id: categoryId, memo: memo || null, occurred_at }))
     }
     return run(() =>
       addTransaction({ householdId, type, amount, categoryId, memo, occurredAt: occurredAtFor(date, new Date().toISOString()) }),
@@ -74,6 +72,11 @@ export default function AddTransactionSheet({ onClose, initial }: { onClose: () 
         className="max-h-[95vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
         onClick={(e) => e.stopPropagation()}
       >
+        {initial?.source === 'notification' && (
+          <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {`카드 알림으로 들어온 내역이에요 · ${initial.merchant ?? '가맹점 모름'}`}
+          </p>
+        )}
         <div className="mb-3 flex gap-2">
           {(['expense', 'income'] as const).map((t) => (
             <button
@@ -118,7 +121,7 @@ export default function AddTransactionSheet({ onClose, initial }: { onClose: () 
         <div className="mt-4 flex gap-2">
           {initial && <Button variant="danger" type="button" onClick={remove}>삭제</Button>}
           <Button variant="ghost" type="button" onClick={onClose}>취소</Button>
-          <Button className="flex-1" type="button" disabled={!canSave} onClick={save}>저장</Button>
+          <Button className="flex-1" type="button" disabled={!canSave} onClick={save}>{initial?.status === 'pending' ? '확인' : '저장'}</Button>
         </div>
       </div>
     </div>

@@ -3,6 +3,8 @@ import { createInviteLink, signOut } from '../../data/household'
 import { useHousehold } from '../../app/HouseholdContext'
 import { Button, Page } from '../../components/ui'
 import CategoryManager from './CategoryManager'
+import CardManager from './CardManager'
+import NotificationLab from './NotificationLab'
 
 export default function SettingsPage() {
   const { householdId, householdName, members, userId } = useHousehold()
@@ -45,6 +47,16 @@ export default function SettingsPage() {
       <section className="mb-6">
         <h2 className="mb-2 font-semibold">카테고리</h2>
         <CategoryManager />
+      </section>
+
+      <section className="mb-6">
+        <h2 className="mb-2 font-semibold">카드</h2>
+        <CardManager />
+      </section>
+
+      <section className="mb-6">
+        <h2 className="mb-2 font-semibold">카드 알림 시험</h2>
+        <NotificationLab />
       </section>
 
       <Button variant="ghost" onClick={() => signOut()}>로그아웃</Button>
