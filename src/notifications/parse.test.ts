@@ -1,0 +1,80 @@
+// 테스트 문구는 국내 카드사 결제 문자에서 널리 쓰이는 형식을 바탕으로 한 "가정 형식"이다.
+// 실제 알림 캡처를 받으면 그대로 추가해 보완한다.
+import { parseNotification, type RawNotification } from './parse'
+
+const raw = (p: Partial<RawNotification>): RawNotification => ({
+  id: 'r1', packageName: 'com.kbcard.cxh.appcard', title: '', body: '', postedAt: '2026-12-15T05:30:20Z', deviceUserId: 'u1', ...p,
+})
+
+test('KB approval', () => {
+  const r = parseNotification(raw({ title: 'KB국민카드', body: 'KB국민카드1234승인\n홍*동님\n12,000원 일시불\n12/15 14:30\n스타벅스강남점\n누적1,234,567원' }))
+  expect(r).toMatchObject({
+    kind: 'approval', issuer: 'kb', amount: 12000, currency: 'KRW', merchant: '스타벅스강남점',
+    approvedAt: '2026-12-15T05:30:00.000Z', last4: '1234', installmentMonths: 1,
+  })
+})
+
+test('Samsung approval with merchant on the date line', () => {
+  const r = parseNotification(raw({ packageName: 'kr.co.samsungcard.mpocket', body: '삼성카드(5678)승인 홍*동\n3,000원 일시불\n12/15 15:00 GS25역삼점\n누적 45,000원' }))
+  expect(r).toMatchObject({ kind: 'approval', issuer: 'samsung', amount: 3000, merchant: 'GS25역삼점', last4: '5678' })
+})
+
+test('Lotte approval with masked card number', () => {
+  const r = parseNotification(raw({ packageName: 'com.lcacApp', body: '롯데카드(9*1*)승인\n홍*동\n45,000원 일시불\n12/15 18:20\n이마트' }))
+  expect(r).toMatchObject({ kind: 'approval', issuer: 'lotte', amount: 45000, merchant: '이마트', last4: null })
+})
+
+test('NH approval', () => {
+  const r = parseNotification(raw({ packageName: 'nh.smart.card', body: 'NH카드3*4*승인\n홍*동\n8,500원 일시불\n12/15 12:05\n김밥천국\n총누적123,000원' }))
+  expect(r).toMatchObject({ kind: 'approval', issuer: 'nh', amount: 8500, merchant: '김밥천국' })
+})
+
+test('KakaoTalk 알림톡 card approval', () => {
+  const r = parseNotification(raw({ packageName: 'com.kakao.talk', title: 'KB국민카드', body: '[Web발신]\nKB국민카드 1234 승인\n홍*동님\n12,000원 일시불\n12/15 14:30\n스타벅스강남점' }))
+  expect(r).toMatchObject({ kind: 'approval', issuer: 'kb', amount: 12000, merchant: '스타벅스강남점', last4: '1234' })
+})
+
+test('cancel', () => {
+  const r = parseNotification(raw({ body: 'KB국민카드1234취소\n홍*동님\n12,000원 일시불\n12/15 14:40\n스타벅스강남점' }))
+  expect(r).toMatchObject({ kind: 'cancel', issuer: 'kb', amount: 12000, merchant: '스타벅스강남점' })
+})
+
+test('installment months', () => {
+  const r = parseNotification(raw({ body: '삼성카드(5678)승인 홍*동\n1,200,000원 03개월\n12/15 16:00 하이마트' }))
+  expect(r).toMatchObject({ kind: 'approval', amount: 1200000, installmentMonths: 3, merchant: '하이마트' })
+})
+
+test('foreign currency keeps original and no KRW amount', () => {
+  const r = parseNotification(raw({ body: 'KB국민카드1234승인\n홍*동님\nUSD 12.99\n12/15 09:00\nNETFLIX.COM' }))
+  expect(r).toMatchObject({ kind: 'approval', amount: null, currency: 'USD', originalAmount: 12.99, merchant: 'NETFLIX.COM' })
+})
+
+test('approval number is captured', () => {
+  const r = parseNotification(raw({ body: 'KB국민카드1234승인 12,000원 일시불 12/15 14:30 스타벅스 승인번호 30012345' }))
+  expect(r).toMatchObject({ approvalNo: '30012345', merchant: '스타벅스' })
+})
+
+test('year inferred nearest to received time', () => {
+  const newYear = parseNotification(raw({ postedAt: '2026-12-31T15:30:00Z', body: 'KB국민카드1234승인 5,000원 일시불 01/01 00:29 편의점' }))
+  expect(newYear).toMatchObject({ approvedAt: '2026-12-31T15:29:00.000Z' })
+  const lastYear = parseNotification(raw({ postedAt: '2027-01-01T00:10:00Z', body: 'KB국민카드1234승인 5,000원 일시불 12/31 23:59 편의점' }))
+  expect(lastYear).toMatchObject({ approvedAt: '2026-12-31T14:59:00.000Z' })
+})
+
+test('no date in text falls back to posted time', () => {
+  const r = parseNotification(raw({ body: '삼성카드 승인 7,000원 일시불 다이소' }))
+  expect(r).toMatchObject({ kind: 'approval', amount: 7000, approvedAt: '2026-12-15T05:30:20Z', merchant: '다이소' })
+})
+
+test('ordinary KakaoTalk message is ignored', () => {
+  expect(parseNotification(raw({ packageName: 'com.kakao.talk', title: '엄마', body: '저녁 뭐 먹어?' }))).toMatchObject({ kind: 'ignored' })
+  expect(parseNotification(raw({ packageName: 'com.kakao.talk', title: '친구', body: '삼성카드 혜택 좋더라' }))).toMatchObject({ kind: 'ignored' })
+})
+
+test('card app marketing push is ignored', () => {
+  expect(parseNotification(raw({ body: 'KB국민카드 12월 이벤트! 최대 50% 할인' }))).toMatchObject({ kind: 'ignored' })
+})
+
+test('payment notification without amount fails', () => {
+  expect(parseNotification(raw({ packageName: 'kr.co.samsungcard.mpocket', body: '삼성카드 승인 안내. 자세한 내용은 앱에서 확인하세요' }))).toMatchObject({ kind: 'failed', issuer: 'samsung' })
+})
