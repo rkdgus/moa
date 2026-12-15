@@ -33,14 +33,10 @@ npm test         # 단위 테스트 + DB 권한(RLS) 테스트 (PGlite)
 npm run build
 ```
 
-## 배포 (Cloudflare Pages)
+## 배포 (Cloudflare Workers)
 
-```bash
-npm run build
-npx wrangler pages deploy dist --project-name moa
-```
-
-`public/_redirects`가 SPA 라우팅을 처리합니다. 환경 변수는 빌드할 때 `.env`에서 들어갑니다.
+GitHub `main`에 올리면 Cloudflare Workers Builds가 자동으로 `npm run build` → `npx wrangler deploy` 합니다.
+설정은 `wrangler.jsonc`(정적 자산 `dist`, SPA 라우팅). 빌드 변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `NODE_VERSION=22`는 Cloudflare 대시보드의 Worker `moa` → Settings → Build에 있습니다.
 
 ## 핸드폰에 설치
 
