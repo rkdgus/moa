@@ -44,3 +44,11 @@ test('memberSpend counts expenses only', () => {
     { userId: 'a', name: '엄마', amount: 100 },
   ])
 })
+
+test('null amounts are skipped everywhere in stats', () => {
+  const txs = [tx({ amount: 1000, category_id: 'food' }), tx({ amount: null, status: 'pending', category_id: 'food' })]
+  expect(monthlyTrend(txs, ['2026-12'])).toEqual([{ ym: '2026-12', income: 0, expense: 1000 }])
+  expect(categoryShare(txs, [cat('food', '식비')])).toEqual([{ categoryId: 'food', name: '식비', amount: 1000, ratio: 1 }])
+  const members = [{ household_id: 'h1', user_id: 'u-mom', role: 'owner' as const, display_name: '엄마' }]
+  expect(memberSpend(txs, members)).toEqual([{ userId: 'u-mom', name: '엄마', amount: 1000 }])
+})

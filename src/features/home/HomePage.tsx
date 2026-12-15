@@ -18,8 +18,9 @@ export default function HomePage() {
   const { data: categories = [] } = useCategories()
   const { data: budgets = [] } = useBudgets(ym)
 
-  const income = txs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0)
-  const expense = txs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
+  const sum = (type: 'income' | 'expense') => txs.reduce((s, t) => (t.type === type && t.amount !== null ? s + t.amount : s), 0)
+  const income = sum('income')
+  const expense = sum('expense')
   const balance = income - expense
   const pending = txs.filter((t) => t.status === 'pending').length
   const warnings = summarizeBudgets(budgets, txs, categories)

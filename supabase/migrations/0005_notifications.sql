@@ -50,6 +50,8 @@ create table merchant_rules (
 
 alter table transactions
   add column card_id uuid references cards(id) on delete set null,
+  add column card_issuer text check (card_issuer in ('samsung', 'lotte', 'kb', 'nh')),
+  add column card_last4 text,
   add column raw_notification_id uuid unique references raw_notifications(id) on delete set null,
   add column approval_no text,
   add column installment_plan_id uuid references installment_plans(id) on delete cascade,

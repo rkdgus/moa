@@ -47,3 +47,10 @@ test('home lists budget warnings', () => {
   expect(warn).toHaveTextContent('식비')
   expect(warn).not.toHaveTextContent('카페')
 })
+
+test('home totals skip rows without amount and count them as pending', () => {
+  st.txs = [tx({ amount: 1000 }), tx({ amount: null, status: 'pending' })]
+  renderWithApp(<HomePage />, '/?ym=2026-12')
+  expect(screen.getByLabelText('지출')).toHaveTextContent('1,000원')
+  expect(screen.getByRole('link', { name: /확인 필요 1건/ })).toBeInTheDocument()
+})
