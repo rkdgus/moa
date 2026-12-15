@@ -3,12 +3,12 @@ name: android
 on:
   push:
     branches: [main, 'claude/**']
-    tags: ['v*']
     paths:
       - 'android/**'
       - 'src/native/**'
       - 'capacitor.config.ts'
       - 'package.json'
+      - 'android/RELEASE_VERSION'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -20,6 +20,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+
+      # 릴리스 판단: main 에서 android/RELEASE_VERSION 의 버전 릴리스가 아직 없으면 새로 만든다
+      - name: Decide release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(tr -d '[:space:]' < android/RELEASE_VERSION)"
+          echo "MOA_VERSION_NAME=$V" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && ! gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "MOA_RELEASE=v$V" >> "$GITHUB_ENV"
+          fi
 
       - uses: actions/setup-node@v5
         with:
@@ -48,7 +59,7 @@ jobs:
           echo "MOA_KEYSTORE_FILE=$RUNNER_TEMP/moa.jks" >> "$GITHUB_ENV"
 
       - name: Require signing key for releases
-        if: startsWith(github.ref, 'refs/tags/v') && env.MOA_KEYSTORE_FILE == ''
+        if: env.MOA_RELEASE != '' && env.MOA_KEYSTORE_FILE == ''
         run: |
           echo "::error::릴리스(v 태그)는 고정 서명 키가 필요합니다. 저장소 비밀값 MOA_KEYSTORE_B64, MOA_KEYSTORE_PASSWORD 를 등록하세요."
           exit 1
@@ -57,7 +68,6 @@ jobs:
         working-directory: android
         env:
           MOA_KEYSTORE_PASSWORD: ${{ secrets.MOA_KEYSTORE_PASSWORD }}
-          MOA_VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '0.3.0' }}
         run: |
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/moa.apk"
@@ -68,9 +78,10 @@ jobs:
           path: ${{ runner.temp }}/moa.apk
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.MOA_RELEASE != ''
         run: |
-          cp "$RUNNER_TEMP/moa.apk" "$RUNNER_TEMP/moa-${GITHUB_REF_NAME}.apk"
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/moa-${GITHUB_REF_NAME}.apk" --title "moa $GITHUB_REF_NAME" --notes "안드로이드 설치 파일. 설치 방법: docs/android-install.md" || gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/moa-${GITHUB_REF_NAME}.apk" --clobber
+          cp "$RUNNER_TEMP/moa.apk" "$RUNNER_TEMP/moa-${MOA_RELEASE}.apk"
+          gh release create "$MOA_RELEASE" "$RUNNER_TEMP/moa-${MOA_RELEASE}.apk" --target "$GITHUB_SHA" --title "moa $MOA_RELEASE" --notes "안드로이드 설치 파일. 설치 방법: docs/android-install.md"
+          # 다음 릴리스: android/RELEASE_VERSION 을 올려 main 에 합치면 된다
         env:
           GH_TOKEN: ${{ github.token }}

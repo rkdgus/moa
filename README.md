@@ -55,5 +55,5 @@ GitHub `main`에 올리면 Cloudflare Pages(`moa-ledger`)가 자동으로 `npm r
 
 - `android/`는 Capacitor 프로젝트입니다. 앱은 배포된 웹(`https://moa-ledger.pages.dev`)을 띄우고, 네이티브 코드는 알림 수집(`MoaListenerService`)과 전송(`UploadWorker`)만 합니다.
 - 로컬 명령: Capacitor CLI는 Node 24 이상이 필요합니다 (`npm run cap:sync`).
-- 빌드: GitHub Actions(`.github/workflows/android.yml`)가 Kotlin 단위 테스트와 APK 빌드를 합니다. `v*` 태그를 올리면 Releases에 APK가 붙습니다.
+- 빌드: GitHub Actions(`.github/workflows/android.yml`)가 Kotlin 단위 테스트와 APK 빌드를 합니다. `android/RELEASE_VERSION`의 버전 릴리스가 아직 없으면 main 빌드가 `v{버전}` 릴리스를 만들고 APK를 붙입니다. 새 APK가 필요하면 이 버전을 올려 main에 합치세요.
 - 서명: 저장소 비밀값 `MOA_KEYSTORE_B64`(keystore 파일 base64), `MOA_KEYSTORE_PASSWORD`. 없으면 debug 키로 서명되어 업데이트 설치가 안 됩니다.
