@@ -1,0 +1,76 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { createCategory, deleteCategory, updateCategory, useCategories } from '../../data/categories'
+import { useHousehold } from '../../app/HouseholdContext'
+import type { TxType } from '../../lib/types'
+
+export default function CategoryManager() {
+  const { householdId } = useHousehold()
+  const { data: categories = [] } = useCategories()
+  const qc = useQueryClient()
+  const [type, setType] = useState<TxType>('expense')
+  const [newName, setNewName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  async function run(fn: () => Promise<void>) {
+    setError(null)
+    try {
+      await fn()
+      await qc.invalidateQueries({ queryKey: ['categories'] })
+      await qc.invalidateQueries({ queryKey: ['tx'] })
+    } catch {
+      setError('저장하지 못했어요. 같은 이름이 이미 있는지 확인해 주세요.')
+    }
+  }
+
+  return (
+    <section>
+      <div className="mb-2 flex gap-2">
+        {(['expense', 'income'] as const).map((t) => (
+          <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={`rounded-lg px-3 py-1 text-sm ${type === t ? 'bg-teal-700 text-white' : 'bg-gray-100'}`}>
+            {t === 'expense' ? '지출' : '수입'}
+          </button>
+        ))}
+      </div>
+      <ul className="divide-y divide-gray-100">
+        {categories.filter((c) => c.type === type).map((c) => (
+          <li key={c.id} className="flex items-center gap-2 py-2">
+            <span aria-hidden>{c.icon}</span>
+            <span className="flex-1">{c.name}</span>
+            <button
+              type="button"
+              className="text-sm text-gray-500"
+              onClick={() => {
+                const name = prompt('새 이름', c.name)?.trim()
+                if (name && name !== c.name) run(() => updateCategory(c.id, { name }))
+              }}
+            >
+              이름 변경
+            </button>
+            <button
+              type="button"
+              className="text-sm text-red-600"
+              onClick={() => {
+                if (confirm(`'${c.name}'을(를) 삭제할까요? 이 카테고리 내역은 미분류로 바뀌어요.`)) run(() => deleteCategory(c.id))
+              }}
+            >
+              삭제
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-2 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const name = newName.trim()
+          if (name) run(() => createCategory(householdId, name, type, null)).then(() => setNewName(''))
+        }}
+      >
+        <input aria-label="새 카테고리" className="flex-1 rounded-lg border border-gray-300 px-2 py-1" placeholder="새 카테고리 이름" value={newName} onChange={(e) => setNewName(e.target.value)} />
+        <button type="submit" className="rounded-lg bg-gray-100 px-3">추가</button>
+      </form>
+      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+    </section>
+  )
+}
