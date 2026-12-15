@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useCurrentHousehold, useSession } from './data/household'
 import { HouseholdContext } from './app/HouseholdContext'
 import BottomNav from './components/BottomNav'
+import AddFab from './features/transactions/AddFab'
 import LoginPage from './features/auth/LoginPage'
 import OnboardingPage from './features/household/OnboardingPage'
 import InvitePage from './features/household/InvitePage'
@@ -37,6 +38,7 @@ function RequireHousehold() {
   return (
     <HouseholdContext.Provider value={{ householdId: household.id, householdName: household.name, userId, members }}>
       <Outlet />
+      <AddFab />
       <BottomNav />
     </HouseholdContext.Provider>
   )
