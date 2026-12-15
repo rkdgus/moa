@@ -33,10 +33,13 @@ npm test         # 단위 테스트 + DB 권한(RLS) 테스트 (PGlite)
 npm run build
 ```
 
-## 배포 (Cloudflare Workers)
+## 배포 (Cloudflare Pages)
 
-GitHub `main`에 올리면 Cloudflare Workers Builds가 자동으로 `npm run build` → `npx wrangler deploy` 합니다.
-설정은 `wrangler.jsonc`(정적 자산 `dist`, SPA 라우팅). 빌드 변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `NODE_VERSION=22`는 Cloudflare 대시보드의 Worker `moa` → Settings → Build에 있습니다.
+주소: https://moa-ledger.pages.dev
+
+GitHub `main`에 올리면 Cloudflare Pages(`moa-ledger`)가 자동으로 `npm run build` 후 `dist`를 배포합니다.
+빌드 변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `NODE_VERSION=22`는 Pages 프로젝트 설정에 있습니다.
+404.html이 없으므로 Pages가 모든 경로에 index.html을 돌려줘 SPA 라우팅이 동작합니다.
 
 ## 핸드폰에 설치
 
