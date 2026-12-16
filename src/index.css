@@ -31,3 +31,15 @@ body {
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
 }
+
+/* 스크롤해도 내용이 상태 표시줄 밑으로 비치지 않게 그 높이만큼 바탕색 띠를 덮는다 */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--color-cream);
+  z-index: 30;
+}
