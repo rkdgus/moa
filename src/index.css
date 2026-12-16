@@ -1,4 +1,29 @@
 @import "tailwindcss";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+
+/* 시안 C: 따뜻한 타일 */
+@theme {
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, system-ui, sans-serif;
+  --color-cream: #FAF6F0;
+  --color-ink: #2B2118;
+  --color-muted: #9A8B7A;
+  --color-peach: #FFD8A8;
+  --color-sky: #D8EEFF;
+  --color-mint: #DDF4E4;
+  --color-lavender: #EDE4FF;
+  --color-rose: #FFE1E6;
+  --color-income: #1D4ED8;
+  --color-danger: #BE123C;
+  --color-ring: #F6B26B;
+}
+
+html { background: var(--color-cream); }
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+  -webkit-font-smoothing: antialiased;
+}
 
 /* 안드로이드 앱은 화면 끝까지 그려진다: 위쪽 상태 표시줄(시간·배터리)과 좌우 가장자리만큼 띄운다 */
 body {
