@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import AddTransactionSheet from './AddTransactionSheet'
-import { addTransaction } from '../../data/transactions'
+import { addTransaction, confirmTransaction } from '../../data/transactions'
 import { renderWithApp, cat } from '../../test-utils'
 
 vi.mock('../../data/transactions', () => ({
@@ -13,6 +13,10 @@ vi.mock('../../data/transactions', () => ({
 }))
 vi.mock('../../data/categories', () => ({
   useCategories: () => ({ data: [cat('c-food', '식비'), cat('c-cafe', '카페·간식'), cat('c-pay', '급여', 'income')] }),
+}))
+
+vi.mock('../../data/cards', () => ({
+  useCards: () => ({ data: [{ id: 'card1', household_id: 'h1', owner_id: 'u-mom', issuer: 'kb', last4: '1234', nickname: null }] }),
 }))
 
 async function typeAmount(digits: string) {
@@ -68,4 +72,46 @@ test('pending row without amount needs amount, then confirms via confirmTransact
   await typeAmount('17000')
   await userEvent.click(screen.getByRole('button', { name: '확인' }))
   expect(confirmTransaction).toHaveBeenCalledWith(t, expect.objectContaining({ amount: 17000, category_id: 'c-food', type: 'expense' }))
+})
+
+test('new expense defaults to cash', async () => {
+  vi.mocked(addTransaction).mockClear()
+  renderWithApp(<AddTransactionSheet onClose={vi.fn()} />)
+  await typeAmount('5000')
+  await userEvent.click(screen.getByRole('button', { name: /식비/ }))
+  expect(screen.getByRole('button', { name: '현금' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(screen.getByRole('button', { name: '저장' }))
+  expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: 'cash', cardId: null }))
+})
+
+test('saves card payment', async () => {
+  vi.mocked(addTransaction).mockClear()
+  renderWithApp(<AddTransactionSheet onClose={vi.fn()} />)
+  await typeAmount('5000')
+  await userEvent.click(screen.getByRole('button', { name: /식비/ }))
+  await userEvent.click(screen.getByRole('button', { name: '국민카드 1234' }))
+  await userEvent.click(screen.getByRole('button', { name: '저장' }))
+  expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: 'card', cardId: 'card1', cardIssuer: 'kb' }))
+})
+
+test('income hides payment method', async () => {
+  vi.mocked(addTransaction).mockClear()
+  renderWithApp(<AddTransactionSheet onClose={vi.fn()} />)
+  await userEvent.click(screen.getByRole('button', { name: '수입' }))
+  expect(screen.queryByRole('group', { name: '결제수단' })).not.toBeInTheDocument()
+  await typeAmount('5000')
+  await userEvent.click(screen.getByRole('button', { name: /급여/ }))
+  await userEvent.click(screen.getByRole('button', { name: '저장' }))
+  expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: null, cardId: null }))
+})
+
+test('editing keeps stored method', async () => {
+  const t = { id: 't1', household_id: 'h1', occurred_at: '2026-12-10T03:00:00Z', amount: 3000, type: 'expense' as const, category_id: 'c-food', memo: null, merchant: null, author_id: 'u-mom', source: 'manual' as const, status: 'confirmed' as const, created_at: '', updated_at: '', payment_method: null }
+  const { unmount } = renderWithApp(<AddTransactionSheet onClose={vi.fn()} initial={t} />)
+  expect(screen.getByRole('button', { name: '현금' })).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(screen.getByRole('button', { name: '저장' }))
+  expect(confirmTransaction).toHaveBeenCalledWith(t, expect.objectContaining({ payment_method: null, card_id: null }))
+  unmount()
+  renderWithApp(<AddTransactionSheet onClose={vi.fn()} initial={{ ...t, payment_method: 'card', card_id: 'card1', card_issuer: 'kb' }} />)
+  expect(screen.getByRole('button', { name: '국민카드 1234' })).toHaveAttribute('aria-pressed', 'true')
 })

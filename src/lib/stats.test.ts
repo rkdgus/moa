@@ -53,8 +53,8 @@ test('null amounts are skipped everywhere in stats', () => {
   expect(memberSpend(txs, members)).toEqual([{ userId: 'u-mom', name: '엄마', amount: 1000 }])
 })
 
-import { cardLabel, paymentMethodShare } from './stats'
-import type { Card } from './types'
+import { cardLabel, paymentMethodShare, paymentLabel } from './stats'
+import type { Card, Transaction } from './types'
 
 const card = (p: Partial<Card>): Card => ({ id: 'k1', household_id: 'h1', owner_id: null, issuer: 'kb', last4: null, nickname: null, ...p })
 
@@ -100,4 +100,15 @@ test('skips cancelled and null amounts', () => {
     tx({ amount: null, payment_method: 'cash' }),
   ]
   expect(paymentMethodShare(txs, [])).toEqual([{ key: 'cash', label: '현금', amount: 7000, ratio: 1 }])
+})
+
+describe('paymentLabel', () => {
+  const cards: Card[] = [{ id: 'c1', household_id: 'h', owner_id: 'u', issuer: 'kb', last4: '1234', nickname: null } as Card]
+  const base = { type: 'expense', amount: 1000 } as unknown as Transaction
+  it('names card, issuer fallback, cash, unknown', () => {
+    expect(paymentLabel({ ...base, card_id: 'c1', card_issuer: 'kb', payment_method: 'card' }, cards)).toBe('국민카드 1234')
+    expect(paymentLabel({ ...base, card_id: 'gone', card_issuer: 'shinhan', payment_method: 'card' }, cards)).toBe('신한카드')
+    expect(paymentLabel({ ...base, payment_method: 'cash' }, cards)).toBe('현금')
+    expect(paymentLabel({ ...base, payment_method: null }, cards)).toBeNull()
+  })
 })
