@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import StatsPage from './StatsPage'
 import { renderWithApp, cat, tx } from '../../test-utils'
@@ -10,6 +11,11 @@ vi.mock('../../data/transactions', () => ({
 vi.mock('../../data/categories', () => ({ useCategories: () => ({ data: [cat('food', '식비')] }) }))
 vi.mock('../../data/cards', () => ({
   useCards: () => ({ data: [{ id: 'card1', household_id: 'h1', owner_id: 'u-mom', issuer: 'kb', last4: '1234', nickname: null }] }),
+}))
+const ex = vi.hoisted(() => ({ run: vi.fn() }))
+vi.mock('./exportExcel', () => ({
+  exportStatsExcel: ex.run,
+  AppUpdateNeeded: class AppUpdateNeeded extends Error {},
 }))
 vi.mock('recharts', async () => {
   const React = await import('react')
@@ -28,4 +34,18 @@ test('stats shows payment method section', () => {
   expect(list).toHaveTextContent('현금')
   expect(list).toHaveTextContent('12,000원')
   expect(list).toHaveTextContent('국민카드 1234')
+})
+
+test('excel button exports the selected month', async () => {
+  ex.run.mockResolvedValue(undefined)
+  renderWithApp(<StatsPage />, '/stats?ym=2026-11')
+  await userEvent.click(screen.getByRole('button', { name: /엑셀로 받기/ }))
+  expect(ex.run).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'h1', householdName: '우리집', ym: '2026-11' }))
+})
+
+test('excel button explains failures', async () => {
+  ex.run.mockRejectedValue(new Error('network'))
+  renderWithApp(<StatsPage />, '/stats?ym=2026-11')
+  await userEvent.click(screen.getByRole('button', { name: /엑셀로 받기/ }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('엑셀 파일을 만들지 못했어요')
 })
