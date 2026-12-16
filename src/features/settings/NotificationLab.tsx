@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ingestNotification, listRecentRawNotifications, processNotifications, type RawNotificationRow } from '../../data/notifications'
 import { useHousehold } from '../../app/HouseholdContext'
 import { KAKAO_PACKAGE } from '../../notifications/parse'
@@ -28,11 +28,10 @@ export default function NotificationLab() {
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<string | null>(null)
-  const [recent, setRecent] = useState<RawNotificationRow[]>([])
-
-  useEffect(() => {
-    listRecentRawNotifications(householdId).then(setRecent).catch(() => {})
-  }, [householdId])
+  const { data: recent = [] } = useQuery({
+    queryKey: ['raw-notifications', householdId],
+    queryFn: () => listRecentRawNotifications(householdId),
+  })
 
   async function test() {
     setBusy(true)
@@ -42,7 +41,7 @@ export default function NotificationLab() {
       await processNotifications(householdId)
       await qc.invalidateQueries({ queryKey: ['tx'] })
       const rows = await listRecentRawNotifications(householdId)
-      setRecent(rows)
+      qc.setQueryData(['raw-notifications', householdId], rows)
       setResult(resultText(rows.find((r) => r.id === id)))
       setBody('')
     } catch {
