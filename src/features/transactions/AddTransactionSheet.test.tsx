@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import AddTransactionSheet from './AddTransactionSheet'
 import { addTransaction, confirmTransaction } from '../../data/transactions'
-import { renderWithApp, cat } from '../../test-utils'
+import { renderWithApp, cat, tx } from '../../test-utils'
 
 vi.mock('../../data/transactions', () => ({
   addTransaction: vi.fn().mockResolvedValue({}),
@@ -114,4 +114,19 @@ test('editing keeps stored method', async () => {
   unmount()
   renderWithApp(<AddTransactionSheet onClose={vi.fn()} initial={{ ...t, payment_method: 'card', card_id: 'card1', card_issuer: 'kb' }} />)
   expect(screen.getByRole('button', { name: '국민카드 1234' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('confirming a notification row never touches its card fields', async () => {
+  const t = tx({ type: 'income', amount: 12000, source: 'notification', status: 'pending', card_id: 'card1', card_issuer: 'kb', payment_method: 'card' })
+  renderWithApp(<AddTransactionSheet initial={t} onClose={() => {}} />)
+  expect(screen.queryByRole('group', { name: '결제수단' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: /지출/ }))
+  expect(screen.queryByRole('group', { name: '결제수단' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: /수입/ }))
+  await userEvent.click(screen.getByRole('button', { name: /급여/ }))
+  await userEvent.click(screen.getByRole('button', { name: '확인' }))
+  const patch = vi.mocked(confirmTransaction).mock.calls.at(-1)![1]
+  expect(patch).not.toHaveProperty('payment_method')
+  expect(patch).not.toHaveProperty('card_id')
+  expect(patch).not.toHaveProperty('card_issuer')
 })

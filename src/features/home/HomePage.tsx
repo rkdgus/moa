@@ -16,8 +16,11 @@ import TransactionRow from '../transactions/TransactionRow'
 
 /** 타일 안 금액: 한 줄 유지, 길면 한 단계 작게 */
 function Amount({ value, big }: { value: string; big?: boolean }) {
-  const long = value.length > (big ? 10 : 9)
-  const size = big ? (long ? 'text-[22px]' : 'text-[28px]') : long ? 'text-[15px]' : 'text-lg'
+  // 360px 폰 큰 타일 안쪽 폭 약 133px 기준으로 길이에 따라 단계적으로 줄인다
+  const n = value.length
+  const size = big
+    ? n <= 8 ? 'text-[28px]' : n <= 10 ? 'text-[22px]' : n <= 12 ? 'text-[19px]' : 'text-[16px]'
+    : n <= 9 ? 'text-lg' : 'text-[15px]'
   return <p data-amount className={`whitespace-nowrap font-extrabold tabular-nums tracking-tight ${size}`}>{value}</p>
 }
 
@@ -108,7 +111,7 @@ export default function HomePage() {
             <p className="text-sm font-medium">수입</p>
             <Amount value={formatKRW(income)} />
           </div>
-          <p aria-label="잔액" className="whitespace-nowrap text-xs text-muted tabular-nums">
+          <p aria-label="잔액" className="whitespace-nowrap text-xs font-medium text-ink/70 tabular-nums">
             잔액 {balance < 0 ? '-' : ''}{formatKRW(Math.abs(balance))}
           </p>
         </Tile>

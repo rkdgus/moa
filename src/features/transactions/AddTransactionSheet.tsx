@@ -58,6 +58,9 @@ export default function AddTransactionSheet({ onClose, initial }: { onClose: () 
   }
 
   /** 저장할 결제수단 값. 수입은 없음, 선택 안 했으면(수정) 기존 값 유지 */
+  // 알림으로 들어온 내역은 카드 정보가 중복·취소 짝 찾기에 쓰이므로 손대지 않는다
+  const fromNotification = initial?.source === 'notification'
+
   function paymentFields(): { payment_method: 'cash' | 'card' | null; card_id: string | null; card_issuer: string | null } {
     if (type === 'income') return { payment_method: null, card_id: null, card_issuer: null }
     if (method === 'cash') return { payment_method: 'cash', card_id: null, card_issuer: null }
@@ -70,8 +73,9 @@ export default function AddTransactionSheet({ onClose, initial }: { onClose: () 
     if (!amount) return
     const pay = paymentFields()
     if (initial) {
+      const keep = fromNotification ? {} : pay
       const occurred_at = date === toKstDate(initial.occurred_at) ? initial.occurred_at : occurredAtFor(date, new Date().toISOString())
-      return run(() => confirmTransaction(initial, { type, amount, category_id: categoryId, memo: memo || null, occurred_at, ...pay }))
+      return run(() => confirmTransaction(initial, { type, amount, category_id: categoryId, memo: memo || null, occurred_at, ...keep }))
     }
     return run(() =>
       addTransaction({
@@ -130,7 +134,7 @@ export default function AddTransactionSheet({ onClose, initial }: { onClose: () 
           ))}
         </div>
 
-        {type === 'expense' && (
+        {type === 'expense' && !fromNotification && (
           <div role="group" aria-label="결제수단" className="mt-4 flex gap-2 overflow-x-auto pb-1">
             {[{ id: 'cash', label: '현금' }, ...cards.map((c) => ({ id: c.id, label: cardLabel(c) }))].map((m) => (
               <button

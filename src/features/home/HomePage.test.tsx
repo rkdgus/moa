@@ -81,3 +81,11 @@ test('home tiles keep long amounts on one line', () => {
   expect(amount).toHaveTextContent('9,876,543원')
   expect(amount.className).toContain('whitespace-nowrap')
 })
+
+test('home expense tile steps font down for 7-digit amounts', () => {
+  st.txs = [tx({ amount: 1234567, category_id: 'food' })]
+  renderWithApp(<HomePage />, '/?ym=2026-12')
+  const amount = screen.getByLabelText('지출').querySelector('[data-amount]')!
+  expect(amount.className).not.toContain('text-[28px]')
+  expect(screen.getByLabelText('잔액').className).not.toContain('text-muted')
+})
