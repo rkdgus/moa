@@ -1,15 +1,40 @@
 import { Link } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
 import { useTransactions } from '../../data/transactions'
 import { useCategories } from '../../data/categories'
 import { useBudgets } from '../../data/budgets'
+import { useCards } from '../../data/cards'
 import { useHousehold } from '../../app/HouseholdContext'
 import { useMonthParam } from '../../app/useMonthParam'
 import { summarizeBudgets } from '../../lib/budget'
+import { paymentMethodShare, paymentLabel } from '../../lib/stats'
 import { formatKRW } from '../../lib/money'
 import MonthPicker from '../../components/MonthPicker'
 import ProgressBar from '../../components/ProgressBar'
-import { Page } from '../../components/ui'
+import { Card, Page, SectionTitle, Tile } from '../../components/ui'
 import TransactionRow from '../transactions/TransactionRow'
+
+/** 타일 안 금액: 한 줄 유지, 길면 한 단계 작게 */
+function Amount({ value, big }: { value: string; big?: boolean }) {
+  const long = value.length > 10
+  const size = big ? (long ? 'text-[22px]' : 'text-[28px]') : long ? 'text-[15px]' : 'text-lg'
+  return <p data-amount className={`whitespace-nowrap font-extrabold tabular-nums tracking-tight ${size}`}>{value}</p>
+}
+
+function Ring({ ratio }: { ratio: number }) {
+  const r = 22
+  const c = 2 * Math.PI * r
+  const shown = Math.min(1, Math.max(0, ratio))
+  return (
+    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden className="shrink-0 -rotate-90">
+      <circle cx="28" cy="28" r={r} fill="none" stroke="rgba(250,246,240,0.15)" strokeWidth="7" />
+      <circle cx="28" cy="28" r={r} fill="none" stroke={ratio > 1 ? '#FFE1E6' : '#F6B26B'} strokeWidth="7" strokeLinecap="round"
+        strokeDasharray={`${shown * c} ${c}`} />
+    </svg>
+  )
+}
+
+const BAR_COLORS = ['#F6B26B', '#8EC5F0', '#8FD3A8', '#B9A4F0', '#F5A3B5']
 
 export default function HomePage() {
   const [ym, setYm] = useMonthParam()
@@ -17,41 +42,86 @@ export default function HomePage() {
   const { data: txs = [] } = useTransactions(ym)
   const { data: categories = [] } = useCategories()
   const { data: budgets = [] } = useBudgets(ym)
+  const { data: cards = [] } = useCards()
 
   const sum = (type: 'income' | 'expense') => txs.reduce((s, t) => (t.type === type && t.amount !== null ? s + t.amount : s), 0)
   const income = sum('income')
   const expense = sum('expense')
   const balance = income - expense
   const pending = txs.filter((t) => t.status === 'pending').length
-  const warnings = summarizeBudgets(budgets, txs, categories)
+  const rows = summarizeBudgets(budgets, txs, categories)
+  const top = rows
+    .filter((r) => r.budget !== null && r.progress.ratio !== null)
+    .sort((a, b) => (b.progress.ratio ?? 0) - (a.progress.ratio ?? 0))[0]
+  const warnings = rows
     .filter((r) => r.progress.level === 'warn' || r.progress.level === 'over')
     .sort((a, b) => (b.progress.ratio ?? Infinity) - (a.progress.ratio ?? Infinity))
     .slice(0, 3)
   const catById = new Map(categories.map((c) => [c.id, c]))
 
-  return (
-    <Page title={householdName} action={<MonthPicker value={ym} onChange={setYm} />}>
-      <section className="mb-4 grid grid-cols-3 gap-2 rounded-2xl bg-teal-700 p-4 text-white">
-        <div aria-label="수입"><p className="text-xs opacity-80">수입</p><p className="font-bold tabular-nums">{formatKRW(income)}</p></div>
-        <div aria-label="지출"><p className="text-xs opacity-80">지출</p><p className="font-bold tabular-nums">{formatKRW(expense)}</p></div>
-        <div aria-label="잔액"><p className="text-xs opacity-80">잔액</p><p className="font-bold tabular-nums">{balance < 0 ? '-' : ''}{formatKRW(Math.abs(balance))}</p></div>
-      </section>
+  const share = paymentMethodShare(txs, cards)
+  const payRows = share.length > 5
+    ? [...share.slice(0, 4), share.slice(4).reduce((a, r) => ({ ...a, amount: a.amount + r.amount, ratio: a.ratio + r.ratio }), { key: 'etc', label: '기타', amount: 0, ratio: 0 })]
+    : share
+  const month = Number(ym.slice(5, 7))
 
-      {pending > 0 && (
-        <Link to={`/transactions?ym=${ym}&status=pending`} className="mb-4 block rounded-xl bg-amber-50 p-3 text-amber-900">
-          ⚠️ 확인 필요 {pending}건 — 눌러서 확인하기
-        </Link>
-      )}
+  return (
+    <Page eyebrow={householdName} title={`${month}월`} action={<MonthPicker value={ym} onChange={setYm} />}>
+      <div className="mb-3 grid grid-cols-[1.15fr_1fr] gap-3">
+        <Tile tone="ink" className="row-span-2 flex flex-col justify-between">
+          <div aria-label="지출">
+            <p className="text-sm font-medium opacity-70">이번 달 쓴 돈</p>
+            <Amount value={formatKRW(expense)} big />
+          </div>
+          {top ? (
+            <div className="mt-4 flex items-center gap-3">
+              <Ring ratio={top.progress.ratio ?? 0} />
+              <div className="min-w-0 text-xs">
+                <p className="truncate font-semibold">{top.category.name} 예산</p>
+                <p className="whitespace-nowrap tabular-nums opacity-70">{formatKRW(top.spent)}/{formatKRW(top.budget ?? 0)}</p>
+              </div>
+            </div>
+          ) : (
+            <Link to={`/budgets?ym=${ym}`} className="mt-4 inline-flex items-center text-sm font-semibold text-peach">
+              예산을 정해 보세요 <ChevronRight size={16} aria-hidden />
+            </Link>
+          )}
+        </Tile>
+
+        {pending > 0 ? (
+          <Link to={`/transactions?ym=${ym}&status=pending`} aria-label={`확인 필요 ${pending}건`} className="block">
+            <Tile tone="peach" className="h-full">
+              <p className="text-sm font-medium">확인할 결제</p>
+              <p className="flex items-center text-lg font-extrabold">{pending}건 <ChevronRight size={18} aria-hidden /></p>
+            </Tile>
+          </Link>
+        ) : (
+          <Tile tone="peach">
+            <p className="text-sm font-medium">확인할 결제</p>
+            <p className="text-lg font-extrabold">없음</p>
+          </Tile>
+        )}
+
+        <Tile tone="sky">
+          <div aria-label="수입">
+            <p className="text-sm font-medium">수입</p>
+            <Amount value={formatKRW(income)} />
+          </div>
+          <p aria-label="잔액" className="whitespace-nowrap text-xs text-muted tabular-nums">
+            잔액 {balance < 0 ? '-' : ''}{formatKRW(Math.abs(balance))}
+          </p>
+        </Tile>
+      </div>
 
       {warnings.length > 0 && (
-        <section className="mb-6">
-          <h2 className="mb-2 font-semibold">예산 경고</h2>
+        <Card className="mb-3">
+          <SectionTitle>예산 경고</SectionTitle>
           <ul aria-label="예산 경고" className="space-y-3">
             {warnings.map((r) => (
               <li key={r.category.id}>
                 <div className="mb-1 flex justify-between text-sm">
-                  <span>{r.category.icon} {r.category.name}</span>
-                  <span className={r.progress.level === 'over' ? 'text-red-600' : 'text-amber-600'}>
+                  <span className="font-medium">{r.category.icon} {r.category.name}</span>
+                  <span className={`font-semibold ${r.progress.level === 'over' ? 'text-danger' : 'text-[#B7701F]'}`}>
                     {r.progress.level === 'over' ? `${formatKRW(-(r.progress.remaining ?? 0))} 초과` : `${Math.round((r.progress.ratio ?? 0) * 100)}% 사용`}
                   </span>
                 </div>
@@ -59,24 +129,41 @@ export default function HomePage() {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
 
-      <section>
-        <div className="mb-1 flex items-center justify-between">
-          <h2 className="font-semibold">최근 내역</h2>
-          <Link to={`/transactions?ym=${ym}`} className="text-sm text-teal-700">전체 보기</Link>
-        </div>
+      {payRows.length > 0 && (
+        <Card className="mb-3">
+          <SectionTitle>결제수단별</SectionTitle>
+          <ul aria-label="결제수단별" className="space-y-3">
+            {payRows.map((r, i) => (
+              <li key={r.key}>
+                <div className="mb-1 flex justify-between gap-2 text-sm">
+                  <span className="truncate font-medium">{r.label}</span>
+                  <span className="whitespace-nowrap font-bold tabular-nums">{formatKRW(r.amount)}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-cream">
+                  <div className="h-full rounded-full" style={{ width: `${Math.round(r.ratio * 100)}%`, background: BAR_COLORS[i % BAR_COLORS.length] }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <Card>
+        <SectionTitle action={<Link to={`/transactions?ym=${ym}`} className="text-sm font-semibold text-muted">전체 보기</Link>}>최근 내역</SectionTitle>
         {txs.length === 0 ? (
-          <p className="py-8 text-center text-gray-400">아직 내역이 없어요. + 버튼으로 기록해 보세요.</p>
+          <p className="py-8 text-center text-muted">아직 내역이 없어요. ＋ 기록 버튼으로 남겨 보세요.</p>
         ) : (
-          <ul className="divide-y divide-gray-100">
+          <ul>
             {txs.slice(0, 5).map((t) => (
-              <TransactionRow key={t.id} t={t} category={t.category_id ? catById.get(t.category_id) : undefined} members={members} />
+              <TransactionRow key={t.id} t={t} category={t.category_id ? catById.get(t.category_id) : undefined} members={members}
+                payLabel={t.type === 'expense' ? paymentLabel(t, cards) : null} />
             ))}
           </ul>
         )}
-      </section>
+      </Card>
     </Page>
   )
 }
