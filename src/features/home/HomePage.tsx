@@ -16,7 +16,7 @@ import TransactionRow from '../transactions/TransactionRow'
 
 /** 타일 안 금액: 한 줄 유지, 길면 한 단계 작게 */
 function Amount({ value, big }: { value: string; big?: boolean }) {
-  const long = value.length > 10
+  const long = value.length > (big ? 10 : 9)
   const size = big ? (long ? 'text-[22px]' : 'text-[28px]') : long ? 'text-[15px]' : 'text-lg'
   return <p data-amount className={`whitespace-nowrap font-extrabold tabular-nums tracking-tight ${size}`}>{value}</p>
 }
@@ -26,7 +26,7 @@ function Ring({ ratio }: { ratio: number }) {
   const c = 2 * Math.PI * r
   const shown = Math.min(1, Math.max(0, ratio))
   return (
-    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden className="shrink-0 -rotate-90">
+    <svg width="52" height="52" viewBox="0 0 56 56" aria-hidden className="shrink-0 -rotate-90">
       <circle cx="28" cy="28" r={r} fill="none" stroke="rgba(250,246,240,0.15)" strokeWidth="7" />
       <circle cx="28" cy="28" r={r} fill="none" stroke={ratio > 1 ? '#FFE1E6' : '#F6B26B'} strokeWidth="7" strokeLinecap="round"
         strokeDasharray={`${shown * c} ${c}`} />
@@ -67,8 +67,8 @@ export default function HomePage() {
 
   return (
     <Page eyebrow={householdName} title={`${month}월`} action={<MonthPicker value={ym} onChange={setYm} />}>
-      <div className="mb-3 grid grid-cols-[1.15fr_1fr] gap-3">
-        <Tile tone="ink" className="row-span-2 flex flex-col justify-between">
+      <div className="mb-3 grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-3">
+        <Tile tone="ink" className="row-span-2 flex min-w-0 flex-col justify-between overflow-hidden">
           <div aria-label="지출">
             <p className="text-sm font-medium opacity-70">이번 달 쓴 돈</p>
             <Amount value={formatKRW(expense)} big />
@@ -78,7 +78,8 @@ export default function HomePage() {
               <Ring ratio={top.progress.ratio ?? 0} />
               <div className="min-w-0 text-xs">
                 <p className="truncate font-semibold">{top.category.name} 예산</p>
-                <p className="whitespace-nowrap tabular-nums opacity-70">{formatKRW(top.spent)}/{formatKRW(top.budget ?? 0)}</p>
+                <p className="truncate tabular-nums opacity-70">{formatKRW(top.spent)}</p>
+                <p className="truncate tabular-nums opacity-70">/ {formatKRW(top.budget ?? 0)}</p>
               </div>
             </div>
           ) : (

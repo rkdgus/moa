@@ -67,8 +67,8 @@ export default function CategoryManager() {
           if (name) run(() => createCategory(householdId, name, type, null)).then(() => setNewName(''))
         }}
       >
-        <input aria-label="새 카테고리" className="flex-1 rounded-2xl bg-cream px-3 py-2 outline-none" placeholder="새 카테고리 이름" value={newName} onChange={(e) => setNewName(e.target.value)} />
-        <button type="submit" className="rounded-2xl bg-ink px-4 font-semibold text-cream">추가</button>
+        <input aria-label="새 카테고리" className="min-w-0 flex-1 rounded-2xl bg-cream px-3 py-2 outline-none" placeholder="새 카테고리 이름" value={newName} onChange={(e) => setNewName(e.target.value)} />
+        <button type="submit" className="shrink-0 rounded-2xl bg-ink px-4 font-semibold text-cream">추가</button>
       </form>
       {error && <p className="mt-1 text-sm text-danger">{error}</p>}
     </section>

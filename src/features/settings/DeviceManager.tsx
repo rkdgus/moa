@@ -46,7 +46,7 @@ export default function DeviceManager() {
       {status?.connected && (
         <div className="text-sm">
           <p className="mb-2 text-muted">{`대기 중 ${status.queued}건 · 마지막 전송 ${formatKstDateTime(status.lastSentAt)}`}</p>
-          <Button variant="ghost" onClick={() => confirm('이 폰의 알림을 더 보내지 않을까요?') && run(disconnectThisPhone)}>이 폰 연결 해제</Button>
+          <Button variant="ghost" className="bg-cream" onClick={() => confirm('이 폰의 알림을 더 보내지 않을까요?') && run(disconnectThisPhone)}>이 폰 연결 해제</Button>
         </div>
       )}
       {msg && <p className="mt-2 text-sm text-ink font-semibold">{msg}</p>}

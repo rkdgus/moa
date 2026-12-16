@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react
 export function Button({ className = '', variant = 'primary', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'danger' }) {
   const styles = {
     primary: 'bg-ink text-cream disabled:bg-[#D9CFC3] disabled:text-white',
-    ghost: 'bg-white text-ink',
+    ghost: `${/\bbg-/.test(className) ? '' : 'bg-white'} text-ink`,
     danger: 'bg-rose text-danger',
   }[variant]
   return <button className={`rounded-2xl px-4 py-3.5 font-semibold transition active:scale-[0.98] ${styles} ${className}`} {...p} />
@@ -13,7 +13,7 @@ export function Field({ label, className = '', ...p }: InputHTMLAttributes<HTMLI
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm font-medium text-muted">{label}</span>
-      <input className={`w-full rounded-2xl bg-white px-4 py-3.5 text-base text-ink outline-none placeholder:text-muted/60 focus:ring-2 focus:ring-ink/15 ${className}`} {...p} />
+      <input className={`w-full rounded-2xl ${/\bbg-/.test(className) ? '' : 'bg-white'} px-4 py-3.5 text-base text-ink outline-none placeholder:text-muted/60 focus:ring-2 focus:ring-ink/15 ${className}`} {...p} />
     </label>
   )
 }

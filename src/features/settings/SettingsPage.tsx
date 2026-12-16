@@ -40,7 +40,7 @@ export default function SettingsPage() {
             </li>
           ))}
         </ul>
-        <Button variant="ghost" onClick={invite}>가족 초대 링크 만들기</Button>
+        <Button variant="ghost" className="bg-cream" onClick={invite}>가족 초대 링크 만들기</Button>
         {link && <p className="mt-2 break-all rounded-2xl bg-cream p-3 text-xs">{link}</p>}
         {msg && <p className="mt-1 text-sm text-ink font-semibold">{msg}</p>}
         <p className="mt-1 text-xs text-muted">링크는 7일 동안 한 사람만 쓸 수 있어요.</p>
