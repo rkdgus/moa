@@ -54,27 +54,27 @@ export default function NotificationLab() {
 
   return (
     <section className="text-sm">
-      <p className="mb-2 text-xs text-gray-500">카드 결제 알림 문구를 붙여넣으면 어떻게 기록되는지 시험할 수 있어요. 실제 장부에 기록돼요.</p>
+      <p className="mb-2 text-xs text-muted">카드 결제 알림 문구를 붙여넣으면 어떻게 기록되는지 시험할 수 있어요. 실제 장부에 기록돼요.</p>
       <div className="grid gap-2">
-        <select aria-label="받은 앱" className="rounded-lg border border-gray-300 px-2 py-2" value={app} onChange={(e) => setApp(e.target.value)}>
+        <select aria-label="받은 앱" className="rounded-2xl bg-cream px-3 py-2.5 outline-none" value={app} onChange={(e) => setApp(e.target.value)}>
           {APPS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
         </select>
-        <input aria-label="제목" placeholder="알림 제목 (예: KB국민카드)" className="rounded-lg border border-gray-300 px-2 py-2" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <textarea aria-label="알림 내용" rows={4} placeholder="알림 내용을 붙여넣으세요" className="rounded-lg border border-gray-300 px-2 py-2" value={body} onChange={(e) => setBody(e.target.value)} />
-        <button type="button" disabled={busy || !body.trim()} onClick={test} className="rounded-lg bg-gray-100 py-2 font-medium disabled:text-gray-300">시험하기</button>
+        <input aria-label="제목" placeholder="알림 제목 (예: KB국민카드)" className="rounded-2xl bg-cream px-3 py-2.5 outline-none" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <textarea aria-label="알림 내용" rows={4} placeholder="알림 내용을 붙여넣으세요" className="rounded-2xl bg-cream px-3 py-2.5 outline-none" value={body} onChange={(e) => setBody(e.target.value)} />
+        <button type="button" disabled={busy || !body.trim()} onClick={test} className="rounded-2xl bg-ink py-2.5 font-semibold text-cream disabled:bg-[#D9CFC3]">시험하기</button>
       </div>
-      {result && <p role="status" className="mt-2 rounded-lg bg-teal-50 p-2 text-teal-900">{result}</p>}
+      {result && <p role="status" className="mt-2 rounded-2xl bg-mint p-3 text-ink">{result}</p>}
 
       {recent.length > 0 && (
         <details className="mt-3">
-          <summary className="cursor-pointer text-gray-500">최근 받은 알림 {recent.length}개</summary>
-          <ul className="mt-2 divide-y divide-gray-100">
+          <summary className="cursor-pointer text-muted">최근 받은 알림 {recent.length}개</summary>
+          <ul className="mt-2 divide-y divide-cream">
             {recent.map((r) => (
               <li key={r.id} className="py-2">
-                <span className="mr-1 rounded bg-gray-100 px-1 text-xs">{STATUS_LABEL[r.status] ?? r.status}</span>
-                <span className="text-xs text-gray-500">{r.title}</span>
+                <span className="mr-1 rounded-full bg-cream px-2 py-0.5 text-xs font-semibold">{STATUS_LABEL[r.status] ?? r.status}</span>
+                <span className="text-xs text-muted">{r.title}</span>
                 <p className="whitespace-pre-wrap break-all text-xs">{r.body}</p>
-                {r.parse_error && <p className="text-xs text-amber-700">{r.parse_error}</p>}
+                {r.parse_error && <p className="text-xs text-[#B7701F]">{r.parse_error}</p>}
               </li>
             ))}
           </ul>

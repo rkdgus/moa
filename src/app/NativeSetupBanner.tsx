@@ -18,7 +18,7 @@ export default function NativeSetupBanner() {
   return (
     <div className="mx-4 mt-3 space-y-2">
       {items.map((i) => (
-        <div key={i.text} className="flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+        <div key={i.text} className="flex items-center gap-2 rounded-2xl bg-peach p-3.5 text-sm font-medium text-ink">
           <span className="flex-1">{i.text}</span>
           {i.action}
         </div>
