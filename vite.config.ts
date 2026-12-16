@@ -13,8 +13,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['icons/apple-touch-icon.png', 'icons/icon.svg'],
       manifest: {
-        name: 'moa 가계부',
-        short_name: 'moa',
+        name: '모아가계부',
+        short_name: '모아가계부',
         description: '우리 가족 가계부',
         lang: 'ko',
         start_url: '/',

@@ -19,7 +19,7 @@ export default function SettingsPage() {
       const url = await createInviteLink(householdId)
       setLink(url)
       if (navigator.share) {
-        await navigator.share({ title: 'moa 가계부 초대', text: `${householdName} 가계부에 초대해요`, url }).catch(() => {})
+        await navigator.share({ title: '모아가계부 초대', text: `${householdName} 가계부에 초대해요`, url }).catch(() => {})
       } else {
         await navigator.clipboard?.writeText(url)
         setMsg('링크를 복사했어요')
