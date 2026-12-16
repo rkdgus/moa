@@ -1,6 +1,7 @@
 export type TxType = 'income' | 'expense'
 export type TxStatus = 'pending' | 'confirmed'
 export type TxSource = 'manual' | 'notification' | 'excel'
+export type PaymentMethod = 'cash' | 'card'
 
 export interface Transaction {
   id: string
@@ -23,6 +24,8 @@ export interface Transaction {
   installment_seq?: number | null
   original_currency?: string | null
   original_amount?: number | null
+  payment_method?: 'cash' | 'card' | null
+  cancelled_at?: string | null
 }
 
 export interface Card {

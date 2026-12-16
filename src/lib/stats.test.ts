@@ -52,3 +52,52 @@ test('null amounts are skipped everywhere in stats', () => {
   const members = [{ household_id: 'h1', user_id: 'u-mom', role: 'owner' as const, display_name: '엄마' }]
   expect(memberSpend(txs, members)).toEqual([{ userId: 'u-mom', name: '엄마', amount: 1000 }])
 })
+
+import { cardLabel, paymentMethodShare } from './stats'
+import type { Card } from './types'
+
+const card = (p: Partial<Card>): Card => ({ id: 'k1', household_id: 'h1', owner_id: null, issuer: 'kb', last4: null, nickname: null, ...p })
+
+test('cardLabel prefers nickname, else issuer name with last4', () => {
+  expect(cardLabel(card({ nickname: '엄마카드' }))).toBe('엄마카드')
+  expect(cardLabel(card({ last4: '1234' }))).toBe('국민카드 1234')
+  expect(cardLabel(card({ issuer: 'samsung' }))).toBe('삼성카드')
+})
+
+test('paymentMethodShare groups by card, issuer, cash and unknown, largest first', () => {
+  const cards = [card({ id: 'k1', issuer: 'kb' }), card({ id: 's1', issuer: 'samsung', nickname: '아빠카드' })]
+  const txs = [
+    tx({ amount: 30000, payment_method: 'card', card_id: 'k1', card_issuer: 'kb' }),
+    tx({ amount: 20000, payment_method: 'card', card_id: 's1', card_issuer: 'samsung' }),
+    tx({ amount: 10000, payment_method: 'card', card_id: 'k1', card_issuer: 'kb' }),
+    tx({ amount: 5000, payment_method: 'cash' }),
+    tx({ amount: 15000 }),
+    tx({ amount: 900000, type: 'income', payment_method: 'cash' }),
+  ]
+  expect(paymentMethodShare(txs, cards)).toEqual([
+    { key: 'card:k1', label: '국민카드', amount: 40000, ratio: 0.5 },
+    { key: 'card:s1', label: '아빠카드', amount: 20000, ratio: 0.25 },
+    { key: 'none', label: '미지정', amount: 15000, ratio: 0.1875 },
+    { key: 'cash', label: '현금', amount: 5000, ratio: 0.0625 },
+  ])
+})
+
+test('deleted card falls back to issuer', () => {
+  const txs = [
+    tx({ amount: 7000, payment_method: 'card', card_id: 'gone', card_issuer: 'hyundai' }),
+    tx({ amount: 3000, payment_method: 'card', card_id: 'gone2', card_issuer: null }),
+  ]
+  expect(paymentMethodShare(txs, []).map((r) => [r.key, r.label, r.amount])).toEqual([
+    ['issuer:hyundai', '현대카드', 7000],
+    ['none', '미지정', 3000],
+  ])
+})
+
+test('skips cancelled and null amounts', () => {
+  const txs = [
+    tx({ amount: 7000, payment_method: 'cash' }),
+    tx({ amount: 9000, payment_method: 'cash', cancelled_at: '2026-12-10T00:00:00Z' }),
+    tx({ amount: null, payment_method: 'cash' }),
+  ]
+  expect(paymentMethodShare(txs, [])).toEqual([{ key: 'cash', label: '현금', amount: 7000, ratio: 1 }])
+})

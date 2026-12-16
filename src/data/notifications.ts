@@ -19,6 +19,7 @@ export interface TxInsert {
   status: TxStatus
   card_id: string | null
   card_issuer: Issuer
+  payment_method: 'card'
   card_last4: string | null
   raw_notification_id: string | null
   approval_no: string | null
@@ -103,6 +104,7 @@ export async function processNotifications(householdId: string, deps: ProcessorD
         status: tx.status,
         card_id: card?.id ?? null,
         card_issuer: issuer!,
+        payment_method: 'card',
         card_last4: last4 ?? card?.last4 ?? null,
         raw_notification_id: rawId,
         approval_no: tx.approvalNo,

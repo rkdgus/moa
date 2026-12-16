@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { monthRange, type YearMonth } from '../lib/month'
-import type { Transaction, TxType } from '../lib/types'
+import type { PaymentMethod, Transaction, TxType } from '../lib/types'
 import { useHousehold } from '../app/HouseholdContext'
 import { normalizeMerchant } from '../notifications/merchant'
 
-const COLS = 'id, household_id, occurred_at, amount, type, category_id, memo, merchant, author_id, source, status, created_at, updated_at, card_id, card_issuer, card_last4, installment_plan_id, installment_seq, original_currency, original_amount'
+const COLS = 'id, household_id, occurred_at, amount, type, category_id, memo, merchant, author_id, source, status, created_at, updated_at, card_id, card_issuer, card_last4, installment_plan_id, installment_seq, original_currency, original_amount, payment_method'
 
 export async function listTransactionsBetween(householdId: string, fromYm: YearMonth, toYm: YearMonth): Promise<Transaction[]> {
   const { data, error } = await supabase
@@ -44,6 +44,10 @@ export interface NewTransaction {
   categoryId: string | null
   memo?: string
   occurredAt: string
+  /** 지출일 때 현금/카드. 카드면 cardId·cardIssuer 함께 */
+  paymentMethod?: PaymentMethod | null
+  cardId?: string | null
+  cardIssuer?: string | null
 }
 
 export async function addTransaction(input: NewTransaction): Promise<Transaction> {
@@ -58,6 +62,9 @@ export async function addTransaction(input: NewTransaction): Promise<Transaction
       memo: input.memo || null,
       occurred_at: input.occurredAt,
       author_id: u.user?.id,
+      payment_method: input.paymentMethod ?? null,
+      card_id: input.cardId ?? null,
+      card_issuer: input.cardIssuer ?? null,
       source: 'manual',
       status: 'confirmed',
     })
@@ -67,7 +74,7 @@ export async function addTransaction(input: NewTransaction): Promise<Transaction
   return data as Transaction
 }
 
-export type TransactionPatch = Partial<Pick<Transaction, 'type' | 'amount' | 'category_id' | 'memo' | 'occurred_at' | 'status'>>
+export type TransactionPatch = Partial<Pick<Transaction, 'type' | 'amount' | 'category_id' | 'memo' | 'occurred_at' | 'status' | 'payment_method' | 'card_id' | 'card_issuer'>>
 
 export async function updateTransaction(id: string, patch: TransactionPatch): Promise<void> {
   const { error } = await supabase.from('transactions').update(patch).eq('id', id)
@@ -79,7 +86,7 @@ export async function deleteTransaction(id: string): Promise<void> {
   if (error) throw new Error(error.message)
 }
 
-export type ConfirmPatch = Pick<Transaction, 'type' | 'amount' | 'category_id' | 'memo' | 'occurred_at'>
+export type ConfirmPatch = Pick<Transaction, 'type' | 'amount' | 'category_id' | 'memo' | 'occurred_at'> & Partial<Pick<Transaction, 'payment_method' | 'card_id' | 'card_issuer'>>
 
 /**
  * 내역 저장·확정. 가맹점이 있으면 가맹점→카테고리 규칙을 배우고,

@@ -32,7 +32,7 @@ test('approval creates pending notification transaction and marks raw parsed', a
   expect(txs).toHaveLength(1)
   expect(txs[0]).toMatchObject({
     household_id: 'h1', amount: 12000, type: 'expense', status: 'pending', source: 'notification', merchant: '스타벅스강남점',
-    card_issuer: 'kb', card_last4: '1234', author_id: 'u-mom', raw_notification_id: 'r1', category_id: null,
+    card_issuer: 'kb', card_last4: '1234', author_id: 'u-mom', raw_notification_id: 'r1', category_id: null, payment_method: 'card',
   })
   expect(marks.r1).toEqual({ status: 'parsed', transactionId: txs[0].id, parseError: null })
 })
