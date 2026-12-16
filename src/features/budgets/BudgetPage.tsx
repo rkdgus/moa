@@ -126,7 +126,7 @@ function BudgetEditor({ category, current, onClose, onSave }: { category: Catego
     }
   }
   return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/30" onClick={onClose}>
+    <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/30 pt-[env(safe-area-inset-top)]" onClick={onClose}>
       <div role="dialog" aria-label={`${category.name} 예산`} className="w-full max-w-xl rounded-t-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
         <h2 className="mb-3 font-bold">{category.icon} {category.name} 월 예산</h2>
         <input

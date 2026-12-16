@@ -65,7 +65,7 @@ export default function AddTransactionSheet({ onClose, initial }: { onClose: () 
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/30" onClick={onClose}>
+    <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/30 pt-[env(safe-area-inset-top)]" onClick={onClose}>
       <div
         role="dialog"
         aria-label={initial ? '내역 수정' : '기록 추가'}

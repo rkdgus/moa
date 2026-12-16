@@ -1,1 +1,8 @@
 @import "tailwindcss";
+
+/* 안드로이드 앱은 화면 끝까지 그려진다: 위쪽 상태 표시줄(시간·배터리)과 좌우 가장자리만큼 띄운다 */
+body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
