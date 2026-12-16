@@ -50,9 +50,12 @@ export default function LoginPage() {
         <p className="text-gray-600">우리 가족 가계부</p>
       </div>
       {mode === 'link' && sent && (
-        <p className="rounded-xl bg-teal-50 p-4 text-teal-900">
-          {email} 메일함을 확인해 주세요. 메일의 링크를 누르면 로그인돼요.
-        </p>
+        <div className="flex flex-col gap-3">
+          <p className="rounded-xl bg-teal-50 p-4 text-teal-900">
+            {email} 메일함을 확인해 주세요. 메일의 링크를 누르면 로그인돼요.
+          </p>
+          <Button variant="ghost" onClick={() => switchTo('link')}>처음 화면으로</Button>
+        </div>
       )}
       {mode === 'link' && !sent && (
         <form onSubmit={sendLink} className="flex flex-col gap-3">
