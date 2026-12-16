@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { FileSpreadsheet } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useTransactionsBetween } from '../../data/transactions'
 import { useCategories } from '../../data/categories'
@@ -8,7 +10,9 @@ import { lastMonths, toYearMonth } from '../../lib/month'
 import { formatKRW } from '../../lib/money'
 import { categoryShare, memberSpend, monthlyTrend, paymentMethodShare } from '../../lib/stats'
 import MonthPicker from '../../components/MonthPicker'
-import { Card, Page, SectionTitle } from '../../components/ui'
+import { Button, Card, Page, SectionTitle } from '../../components/ui'
+import { AppUpdateNeeded, exportStatsExcel } from './exportExcel'
+import { isNativeApp } from '../../native/moaBridge'
 
 // C형 팔레트: 수입 파랑, 지출 진한 갈색. 막대 목록은 파스텔보다 진한 톤을 돌려 쓴다(밝은 바탕 대비).
 const INCOME = '#1D4ED8'
@@ -42,7 +46,7 @@ function BarList({ rows, label }: { rows: Array<{ key: string; name: string; amo
 export default function StatsPage() {
   const [ym, setYm] = useMonthParam()
   const months = lastMonths(ym, TREND_MONTHS)
-  const { members } = useHousehold()
+  const { householdId, householdName, members } = useHousehold()
   const { data: txs = [], isLoading } = useTransactionsBetween(months[0], ym)
   const { data: categories = [] } = useCategories()
   const { data: cards = [] } = useCards()
@@ -52,10 +56,38 @@ export default function StatsPage() {
   const shares = categoryShare(thisMonth, categories)
   const byMember = memberSpend(thisMonth, members)
   const byPayment = paymentMethodShare(thisMonth, cards)
+  const [exporting, setExporting] = useState(false)
+  const [exportMsg, setExportMsg] = useState<{ text: string; error: boolean } | null>(null)
+
+  async function downloadExcel() {
+    setExporting(true)
+    setExportMsg(null)
+    try {
+      await exportStatsExcel({ householdId, householdName, ym, categories, members, cards })
+      if (!isNativeApp()) setExportMsg({ text: '다운로드 폴더에 저장했어요', error: false })
+    } catch (e) {
+      setExportMsg({
+        text: e instanceof AppUpdateNeeded
+          ? '앱을 새 버전(0.3.2 이상)으로 업데이트하면 받을 수 있어요. 지금은 웹 브라우저에서 받아 주세요.'
+          : '엑셀 파일을 만들지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.',
+        error: true,
+      })
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <Page title="통계" action={<MonthPicker value={ym} onChange={setYm} />}>
       {isLoading && <p className="text-muted">불러오는 중…</p>}
+
+      <Button variant="ghost" className="mb-3 flex w-full items-center justify-center gap-2" disabled={exporting} onClick={downloadExcel}>
+        <FileSpreadsheet size={20} aria-hidden />
+        {exporting ? '엑셀 만드는 중…' : `${monthLabel(ym)} 통계 엑셀로 받기`}
+      </Button>
+      {exportMsg && (
+        <p role={exportMsg.error ? 'alert' : 'status'} className={`-mt-1 mb-3 px-1 text-sm ${exportMsg.error ? 'text-danger' : 'text-muted'}`}>{exportMsg.text}</p>
+      )}
 
       <Card className="mb-3">
         <SectionTitle>최근 {TREND_MONTHS}개월 수입·지출</SectionTitle>

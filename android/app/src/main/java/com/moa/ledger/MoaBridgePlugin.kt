@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Base64
+import androidx.core.content.FileProvider
 import androidx.core.app.NotificationManagerCompat
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -66,5 +68,31 @@ class MoaBridgePlugin : Plugin() {
     fun disconnect(call: PluginCall) {
         BridgeStore(context).clear()
         call.resolve()
+    }
+
+    /** 웹에서 만든 파일을 임시 폴더에 쓰고 공유 창을 연다 (카톡·드라이브·내 파일에 저장 등) */
+    @PluginMethod
+    fun shareFile(call: PluginCall) {
+        val name = call.getString("name")
+        val data = call.getString("base64")
+        val mime = call.getString("mimeType") ?: "application/octet-stream"
+        if (name.isNullOrEmpty() || data.isNullOrEmpty()) {
+            call.reject("name, base64 가 필요해요")
+            return
+        }
+        try {
+            val file = ExportFiles.write(context.cacheDir, name, Base64.decode(data, Base64.DEFAULT))
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TITLE, file.name)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            activity.startActivity(Intent.createChooser(send, "통계 파일 저장·보내기").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            call.resolve()
+        } catch (e: Exception) {
+            call.reject("파일을 공유하지 못했어요: ${e.message}")
+        }
     }
 }
