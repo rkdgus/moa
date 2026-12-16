@@ -107,6 +107,22 @@ function cleanMerchant(s: string): string {
   return line.replace(/\s+/g, ' ').trim()
 }
 
+/** 카드사 앱 알림 제목이 가맹점일 때 (예: 롯데카드 LOCA 앱 "땅스부대찌개 외도점"). 카드사·안내 제목이면 '' */
+function merchantFromTitle(title: string): string {
+  const t = title.replace(/\s+/g, ' ').trim()
+  if (!t || detectIssuer(t) || /카드|card|승인|취소|결제|알림|pay|페이|안내|광고/i.test(t)) return ''
+  return t
+}
+
+/** 본문에서 첫 금액 바로 앞 줄 (예: "가맹점\n100,000원 승인") */
+function merchantBeforeAmount(text: string): string {
+  const at = text.search(/[\d,]+\s*원/)
+  if (at <= 0) return ''
+  const lines = text.slice(0, at).split('\n').map((l) => l.trim()).filter(Boolean)
+  const line = lines[lines.length - 1] ?? ''
+  return detectIssuer(line) || /승인|취소|님$/.test(line) ? '' : line.replace(/\s+/g, ' ')
+}
+
 export function parseNotification(n: RawNotification): ParseResult {
   const text = n.body.replace(/\[Web발신\]/g, '').trim()
   const isKakao = n.packageName === KAKAO_PACKAGE
@@ -150,7 +166,8 @@ export function parseNotification(n: RawNotification): ParseResult {
     const last = marks[marks.length - 1]
     candidate = last ? stripped.slice(last.index! + last[0].length) : ''
   }
-  const merchant = cleanMerchant(candidate.replace(NOISE, ' '))
+  // 가맹점: 카드사 앱 제목 → 날짜 뒤 글자 → 금액 앞 줄 순으로 찾는다 (카톡 제목은 보낸 카드사라 쓰지 않음)
+  const merchant = (!isKakao && merchantFromTitle(n.title)) || cleanMerchant(candidate.replace(NOISE, ' ')) || merchantBeforeAmount(stripped)
 
   return {
     kind, issuer, amount: amount && amount > 0 ? amount : null, currency, originalAmount,

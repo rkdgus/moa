@@ -124,3 +124,20 @@ test.each([
 test('NH BC-branded card stays NH', () => {
   expect(parseNotification(raw({ packageName: 'com.kakao.talk', title: 'NH농협카드', body: 'NH농협BC카드(1111)승인 5,000원 일시불 12/15 14:30 GS25' }))).toMatchObject({ issuer: 'nh' })
 })
+
+// 실제 알림 (롯데카드 LOCA 앱): 제목이 가맹점인 경우
+test('Lotte LOCA app: merchant is the notification title', () => {
+  const r = parseNotification(raw({ packageName: 'com.lcacApp', title: '땅스부대찌개 외도점', body: '11,900원 승인\nMobile x LOCA SE(4*5*)\n일시불, 12/16 12:16\n누적금액 506,850원' }))
+  expect(r).toMatchObject({ kind: 'approval', issuer: 'lotte', amount: 11900, merchant: '땅스부대찌개 외도점' })
+})
+
+// 실제 알림 (롯데카드 LOCA 앱): 제목이 카드사 이름이면 금액 앞 줄이 가맹점
+test('Lotte LOCA app: card-name title falls back to the line before the amount', () => {
+  const r = parseNotification(raw({ packageName: 'com.lcacApp', title: '롯데카드', body: '주식회사 트레일월드 (Trail World Co., Lt\n100,000원 승인\nMobile x LOCA SE(4*5*)\n일시불, 12/14 12:14\n누적금액 882,806원' }))
+  expect(r).toMatchObject({ kind: 'approval', issuer: 'lotte', amount: 100000, merchant: '주식회사 트레일월드 (Trail World Co., Lt' })
+})
+
+test('KakaoTalk title (card company) is never used as the merchant', () => {
+  const r = parseNotification(raw({ packageName: 'com.kakao.talk', title: 'KB국민카드', body: 'KB국민카드1234승인\n12,000원 일시불\n12/15 14:30\n스타벅스강남점' }))
+  expect(r).toMatchObject({ merchant: '스타벅스강남점' })
+})
