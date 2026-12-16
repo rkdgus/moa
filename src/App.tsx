@@ -15,7 +15,7 @@ import StatsPage from './features/stats/StatsPage'
 import SettingsPage from './features/settings/SettingsPage'
 
 function Loading() {
-  return <div className="flex min-h-screen items-center justify-center text-gray-400">불러오는 중…</div>
+  return <div className="flex min-h-screen items-center justify-center text-muted">불러오는 중…</div>
 }
 
 function RequireAuth() {

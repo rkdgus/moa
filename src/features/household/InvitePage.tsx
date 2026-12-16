@@ -33,10 +33,10 @@ export default function InvitePage({ onDone = '/' }: { onDone?: string }) {
   return (
     <div className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-6">
       <h1 className="text-2xl font-bold">가계부 초대</h1>
-      <p className="text-gray-600">가족 가계부에 초대받았어요. 가족에게 보일 이름을 적어 주세요.</p>
+      <p className="text-muted">가족 가계부에 초대받았어요. 가족에게 보일 이름을 적어 주세요.</p>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Field label="내 이름" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-danger">{error}</p>}
         <Button type="submit" disabled={busy || !displayName.trim()}>참여하기</Button>
       </form>
     </div>

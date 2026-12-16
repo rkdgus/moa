@@ -9,6 +9,9 @@ vi.mock('../../data/transactions', () => ({
   addTransaction: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(),
 }))
 vi.mock('../../data/categories', () => ({ useCategories: () => ({ data: [cat('food', '식비'), cat('cafe', '카페'), cat('pay', '급여', 'income')] }) }))
+vi.mock('../../data/cards', () => ({
+  useCards: () => ({ data: [{ id: 'card1', household_id: 'h1', owner_id: 'u-mom', issuer: 'kb', last4: '1234', nickname: null }] }),
+}))
 vi.mock('../../data/budgets', () => ({
   useBudgets: () => ({
     data: [
@@ -53,4 +56,36 @@ test('home totals skip rows without amount and count them as pending', () => {
   renderWithApp(<HomePage />, '/?ym=2026-12')
   expect(screen.getByLabelText('지출')).toHaveTextContent('1,000원')
   expect(screen.getByRole('link', { name: /확인 필요 1건/ })).toBeInTheDocument()
+})
+
+test('home shows payment method breakdown', () => {
+  st.txs = [
+    tx({ amount: 50000, category_id: 'food', card_id: 'card1', card_issuer: 'kb', payment_method: 'card' }),
+    tx({ amount: 20000, category_id: 'food', payment_method: 'cash' }),
+    tx({ amount: 7000, category_id: 'cafe', payment_method: null }),
+  ]
+  renderWithApp(<HomePage />, '/?ym=2026-12')
+  const list = screen.getByRole('list', { name: '결제수단별' })
+  expect(list).toHaveTextContent('국민카드 1234')
+  expect(list).toHaveTextContent('50,000원')
+  expect(list).toHaveTextContent('현금')
+  expect(list).toHaveTextContent('20,000원')
+  expect(list).toHaveTextContent('미지정')
+  expect(list).toHaveTextContent('7,000원')
+})
+
+test('home tiles keep long amounts on one line', () => {
+  st.txs = [tx({ amount: 9876543, category_id: 'food' })]
+  renderWithApp(<HomePage />, '/?ym=2026-12')
+  const amount = screen.getByLabelText('지출').querySelector('[data-amount]')!
+  expect(amount).toHaveTextContent('9,876,543원')
+  expect(amount.className).toContain('whitespace-nowrap')
+})
+
+test('home expense tile steps font down for 7-digit amounts', () => {
+  st.txs = [tx({ amount: 1234567, category_id: 'food' })]
+  renderWithApp(<HomePage />, '/?ym=2026-12')
+  const amount = screen.getByLabelText('지출').querySelector('[data-amount]')!
+  expect(amount.className).not.toContain('text-[28px]')
+  expect(screen.getByLabelText('잔액').className).not.toContain('text-muted')
 })

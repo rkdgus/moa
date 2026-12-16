@@ -27,11 +27,11 @@ export default function PasswordSetting() {
 
   return (
     <form onSubmit={save} className="flex flex-col gap-2">
-      <p className="text-xs text-gray-500">안드로이드 moa 앱에서는 이메일과 비밀번호로 로그인해요.</p>
-      <Field label="새 비밀번호 (8자 이상)" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
-      <Button type="submit" variant="ghost" disabled={busy || pw.length < 8}>비밀번호 저장</Button>
-      {msg && <p className="text-sm text-teal-700">{msg}</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      <p className="text-xs text-muted">안드로이드 moa 앱에서는 이메일과 비밀번호로 로그인해요.</p>
+      <Field className="bg-cream" label="새 비밀번호 (8자 이상)" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+      <Button type="submit" variant="ghost" className="bg-cream" disabled={busy || pw.length < 8}>비밀번호 저장</Button>
+      {msg && <p className="text-sm text-ink font-semibold">{msg}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
     </form>
   )
 }

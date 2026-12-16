@@ -1,26 +1,31 @@
 import { NavLink } from 'react-router-dom'
+import { ChartColumn, House, List, Settings, Target, type LucideIcon } from 'lucide-react'
 
-const items = [
-  { to: '/', label: '홈', icon: '🏠' },
-  { to: '/transactions', label: '내역', icon: '📋' },
-  { to: '/budgets', label: '예산', icon: '🎯' },
-  { to: '/stats', label: '통계', icon: '📊' },
-  { to: '/settings', label: '설정', icon: '⚙️' },
+const items: Array<{ to: string; label: string; icon: LucideIcon }> = [
+  { to: '/', label: '홈', icon: House },
+  { to: '/transactions', label: '내역', icon: List },
+  { to: '/budgets', label: '예산', icon: Target },
+  { to: '/stats', label: '통계', icon: ChartColumn },
+  { to: '/settings', label: '설정', icon: Settings },
 ]
 
 export default function BottomNav() {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto flex max-w-xl">
-        {items.map((i) => (
-          <li key={i.to} className="flex-1">
+    <nav className="fixed inset-x-0 bottom-0 z-10 bg-cream/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+      <ul className="mx-auto flex max-w-xl px-2 pt-1.5">
+        {items.map(({ to, label, icon: Icon }) => (
+          <li key={to} className="flex-1">
             <NavLink
-              to={i.to}
-              end={i.to === '/'}
-              className={({ isActive }) => `flex flex-col items-center py-2 text-xs ${isActive ? 'text-teal-700 font-semibold' : 'text-gray-500'}`}
+              to={to}
+              end={to === '/'}
+              className={({ isActive }) => `flex flex-col items-center gap-0.5 pb-2 pt-1 text-[11px] ${isActive ? 'font-bold text-ink' : 'font-medium text-[#BCAE9C]'}`}
             >
-              <span className="text-lg" aria-hidden>{i.icon}</span>
-              {i.label}
+              {({ isActive }) => (
+                <>
+                  <Icon size={24} strokeWidth={isActive ? 2.2 : 1.8} aria-hidden />
+                  {label}
+                </>
+              )}
             </NavLink>
           </li>
         ))}

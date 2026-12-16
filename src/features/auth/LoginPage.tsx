@@ -46,12 +46,12 @@ export default function LoginPage() {
   return (
     <div className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-6">
       <div>
-        <h1 className="text-3xl font-bold text-teal-700">moa</h1>
-        <p className="text-gray-600">우리 가족 가계부</p>
+        <h1 className="text-4xl font-extrabold tracking-tight text-ink">moa</h1>
+        <p className="text-muted">우리 가족 가계부</p>
       </div>
       {mode === 'link' && sent && (
         <div className="flex flex-col gap-3">
-          <p className="rounded-xl bg-teal-50 p-4 text-teal-900">
+          <p className="rounded-[28px] bg-mint p-5 text-ink">
             {email} 메일함을 확인해 주세요. 메일의 링크를 누르면 로그인돼요.
           </p>
           <Button variant="ghost" onClick={() => switchTo('password')}>처음 화면으로</Button>
@@ -60,18 +60,18 @@ export default function LoginPage() {
       {mode === 'link' && !sent && (
         <form onSubmit={sendLink} className="flex flex-col gap-3">
           <Field label="이메일" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
           <Button type="submit">로그인 링크 받기</Button>
-          <button type="button" className="text-sm text-gray-500 underline" onClick={() => switchTo('password')}>비밀번호로 로그인하기</button>
+          <button type="button" className="text-sm text-muted underline" onClick={() => switchTo('password')}>비밀번호로 로그인하기</button>
         </form>
       )}
       {mode === 'password' && (
         <form onSubmit={loginWithPassword} className="flex flex-col gap-3">
           <Field label="이메일" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <Field label="비밀번호" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
           <Button type="submit">비밀번호로 로그인</Button>
-          <button type="button" className="text-sm text-gray-500 underline" onClick={() => switchTo('link')}>메일 링크로 로그인하기</button>
+          <button type="button" className="text-sm text-muted underline" onClick={() => switchTo('link')}>메일 링크로 로그인하기</button>
         </form>
       )}
     </div>

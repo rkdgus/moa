@@ -1,5 +1,6 @@
 import { toYearMonth, type YearMonth } from './month'
-import type { Category, Member, Transaction } from './types'
+import type { Card, Category, Member, Transaction } from './types'
+import { ISSUER_NAMES, type Issuer } from '../notifications/parse'
 
 export function monthlyTrend(txs: Transaction[], months: YearMonth[]): Array<{ ym: YearMonth; income: number; expense: number }> {
   const map = new Map(months.map((ym) => [ym, { ym, income: 0, expense: 0 }]))
@@ -37,4 +38,42 @@ export function memberSpend(txs: Transaction[], members: Member[]): Array<{ user
   return members
     .map((m) => ({ userId: m.user_id, name: m.display_name, amount: sums.get(m.user_id)! }))
     .sort((a, b) => b.amount - a.amount)
+}
+
+/** 카드 이름: 별칭, 없으면 "국민카드 1234" */
+export function cardLabel(card: Card): string {
+  if (card.nickname) return card.nickname
+  const name = ISSUER_NAMES[card.issuer as Issuer] ?? card.issuer
+  return card.last4 ? `${name} ${card.last4}` : name
+}
+
+/** 거래 하나의 결제수단 구분 키와 이름 */
+export function paymentKey(t: Transaction, byId: Map<string, Card>): { key: string; label: string } {
+  const card = t.card_id ? byId.get(t.card_id) : undefined
+  if (card) return { key: `card:${card.id}`, label: cardLabel(card) }
+  if (t.card_issuer) return { key: `issuer:${t.card_issuer}`, label: ISSUER_NAMES[t.card_issuer as Issuer] ?? t.card_issuer }
+  if (t.payment_method === 'cash') return { key: 'cash', label: '현금' }
+  return { key: 'none', label: '미지정' }
+}
+
+/** 목록에 보일 결제수단 이름. 모르면 null */
+export function paymentLabel(t: Transaction, cards: Card[]): string | null {
+  const r = paymentKey(t, new Map(cards.map((c) => [c.id, c])))
+  return r.key === 'none' ? null : r.label
+}
+
+/** 결제수단별 지출: 카드 → 카드사 → 현금 → 미지정, 큰 금액 순 */
+export function paymentMethodShare(txs: Transaction[], cards: Card[]): Array<{ key: string; label: string; amount: number; ratio: number }> {
+  const byId = new Map(cards.map((c) => [c.id, c]))
+  const map = new Map<string, { key: string; label: string; amount: number }>()
+  let total = 0
+  for (const t of txs) {
+    if (t.type !== 'expense' || t.amount === null || t.cancelled_at) continue
+    const { key, label } = paymentKey(t, byId)
+    const row = map.get(key) ?? { key, label, amount: 0 }
+    row.amount += t.amount
+    map.set(key, row)
+    total += t.amount
+  }
+  return [...map.values()].sort((a, b) => b.amount - a.amount).map((r) => ({ ...r, ratio: total ? r.amount / total : 0 }))
 }

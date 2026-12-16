@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { addTransaction, confirmTransaction, deleteTransaction } from '../../data/transactions'
 import { useCategories } from '../../data/categories'
+import { useCards } from '../../data/cards'
+import { cardLabel } from '../../lib/stats'
+import CategoryIcon from '../../components/CategoryIcon'
 import { useHousehold } from '../../app/HouseholdContext'
 import { formatKRW, parseAmountInput } from '../../lib/money'
 import { toKstDate } from '../../lib/month'
@@ -24,6 +27,11 @@ export default function AddTransactionSheet({ onClose, initial }: { onClose: () 
   const [categoryId, setCategoryId] = useState<string | null>(initial?.category_id ?? null)
   const [memo, setMemo] = useState(initial?.memo ?? '')
   const [date, setDate] = useState(toKstDate(initial?.occurred_at ?? new Date().toISOString()))
+  const { data: cards = [] } = useCards()
+  // 결제수단: 'cash' | 카드 id | null(모름 — 수정할 때 저장된 값을 그대로 둠)
+  const [method, setMethod] = useState<string | null>(
+    initial ? (initial.payment_method === 'cash' ? 'cash' : initial.card_id ?? null) : 'cash',
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,14 +57,31 @@ export default function AddTransactionSheet({ onClose, initial }: { onClose: () 
     }
   }
 
+  /** 저장할 결제수단 값. 수입은 없음, 선택 안 했으면(수정) 기존 값 유지 */
+  // 알림으로 들어온 내역은 카드 정보가 중복·취소 짝 찾기에 쓰이므로 손대지 않는다
+  const fromNotification = initial?.source === 'notification'
+
+  function paymentFields(): { payment_method: 'cash' | 'card' | null; card_id: string | null; card_issuer: string | null } {
+    if (type === 'income') return { payment_method: null, card_id: null, card_issuer: null }
+    if (method === 'cash') return { payment_method: 'cash', card_id: null, card_issuer: null }
+    const card = cards.find((c) => c.id === method)
+    if (card) return { payment_method: 'card', card_id: card.id, card_issuer: card.issuer }
+    return { payment_method: initial?.payment_method ?? null, card_id: initial?.card_id ?? null, card_issuer: initial?.card_issuer ?? null }
+  }
+
   function save() {
     if (!amount) return
+    const pay = paymentFields()
     if (initial) {
+      const keep = fromNotification ? {} : pay
       const occurred_at = date === toKstDate(initial.occurred_at) ? initial.occurred_at : occurredAtFor(date, new Date().toISOString())
-      return run(() => confirmTransaction(initial, { type, amount, category_id: categoryId, memo: memo || null, occurred_at }))
+      return run(() => confirmTransaction(initial, { type, amount, category_id: categoryId, memo: memo || null, occurred_at, ...keep }))
     }
     return run(() =>
-      addTransaction({ householdId, type, amount, categoryId, memo, occurredAt: occurredAtFor(date, new Date().toISOString()) }),
+      addTransaction({
+        householdId, type, amount, categoryId, memo, occurredAt: occurredAtFor(date, new Date().toISOString()),
+        paymentMethod: pay.payment_method, cardId: pay.card_id, cardIssuer: pay.card_issuer,
+      }),
     )
   }
 
@@ -65,62 +90,78 @@ export default function AddTransactionSheet({ onClose, initial }: { onClose: () 
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/30 pt-[env(safe-area-inset-top)]" onClick={onClose}>
+    <div className="fixed inset-0 z-20 flex items-end justify-center bg-ink/40 pt-[env(safe-area-inset-top)]" onClick={onClose}>
       <div
         role="dialog"
         aria-label={initial ? '내역 수정' : '기록 추가'}
-        className="max-h-[95vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+        className="max-h-[95vh] w-full max-w-xl overflow-y-auto rounded-t-[32px] bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
         onClick={(e) => e.stopPropagation()}
       >
         {initial?.source === 'notification' && (
-          <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="mb-3 rounded-2xl bg-peach px-4 py-3 text-sm font-medium text-ink">
             {`카드 알림으로 들어온 내역이에요 · ${initial.merchant ?? '가맹점 모름'}`}
           </p>
         )}
-        <div className="mb-3 flex gap-2">
+        <div className="mb-3 flex gap-1 rounded-2xl bg-cream p-1">
           {(['expense', 'income'] as const).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => switchType(t)}
               aria-pressed={type === t}
-              className={`flex-1 rounded-xl py-2 font-semibold ${type === t ? (t === 'expense' ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700') : 'bg-gray-50 text-gray-500'}`}
+              className={`flex-1 rounded-xl py-2.5 font-bold transition ${type === t ? (t === 'expense' ? 'bg-white text-ink shadow-sm' : 'bg-white text-income shadow-sm') : 'text-muted'}`}
             >
               {t === 'expense' ? '지출' : '수입'}
             </button>
           ))}
         </div>
 
-        <p className="mb-3 text-right text-3xl font-bold">{formatKRW(amount ?? 0)}</p>
+        <p className={`mb-4 text-right text-[34px] font-extrabold tabular-nums ${type === 'income' ? 'text-income' : ''}`}>{formatKRW(amount ?? 0)}</p>
         <AmountKeypad value={digits} onChange={setDigits} />
 
         <div className="mt-4 grid grid-cols-4 gap-2">
-          {visible.map((c) => (
+          {visible.map((c, i) => (
             <button
               key={c.id}
               type="button"
               onClick={() => setCategoryId(c.id)}
               aria-pressed={categoryId === c.id}
-              className={`rounded-xl px-1 py-2 text-xs ${categoryId === c.id ? 'bg-teal-700 text-white' : 'bg-gray-50 text-gray-700'}`}
+              className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-2 text-xs font-medium transition ${categoryId === c.id ? 'bg-ink text-cream' : 'text-ink'}`}
             >
-              <span className="block text-lg" aria-hidden>{c.icon}</span>
+              <CategoryIcon icon={c.icon} index={i} size="sm" />
               {c.name}
             </button>
           ))}
         </div>
 
+        {type === 'expense' && !fromNotification && (
+          <div role="group" aria-label="결제수단" className="mt-4 flex gap-2 overflow-x-auto pb-1">
+            {[{ id: 'cash', label: '현금' }, ...cards.map((c) => ({ id: c.id, label: cardLabel(c) }))].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setMethod(m.id)}
+                aria-pressed={method === m.id}
+                className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${method === m.id ? 'bg-ink text-cream' : 'bg-cream text-ink'}`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="mt-4 flex gap-2">
           <label className="flex-1">
             <span className="sr-only">메모</span>
-            <input aria-label="메모" className="w-full rounded-xl border border-gray-300 px-3 py-2" placeholder="메모" value={memo} onChange={(e) => setMemo(e.target.value)} />
+            <input aria-label="메모" className="w-full rounded-2xl bg-cream px-4 py-3 outline-none" placeholder="메모" value={memo} onChange={(e) => setMemo(e.target.value)} />
           </label>
-          <input aria-label="날짜" type="date" className="rounded-xl border border-gray-300 px-2" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <input aria-label="날짜" type="date" className="rounded-2xl bg-cream px-3" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
         </div>
 
-        {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+        {error && <p className="mt-2 text-sm text-danger">{error}</p>}
         <div className="mt-4 flex gap-2">
           {initial && <Button variant="danger" type="button" onClick={remove}>삭제</Button>}
-          <Button variant="ghost" type="button" onClick={onClose}>취소</Button>
+          <Button variant="ghost" className="bg-cream" type="button" onClick={onClose}>취소</Button>
           <Button className="flex-1" type="button" disabled={!canSave} onClick={save}>{initial?.status === 'pending' ? '확인' : '저장'}</Button>
         </div>
       </div>
