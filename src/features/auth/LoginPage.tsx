@@ -46,7 +46,8 @@ export default function LoginPage() {
   return (
     <div className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-6">
       <div>
-        <h1 className="text-4xl font-extrabold tracking-tight text-ink">moa</h1>
+        <img src="/icons/icon.svg" alt="" className="mb-3 h-16 w-16" />
+        <h1 className="text-4xl font-extrabold tracking-tight text-ink">모아가계부</h1>
         <p className="text-muted">우리 가족 가계부</p>
       </div>
       {mode === 'link' && sent && (

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">moa</string>
-    <string name="title_activity_main">moa</string>
+    <string name="app_name">모아가계부</string>
+    <string name="title_activity_main">모아가계부</string>
     <string name="package_name">com.moa.ledger</string>
     <string name="custom_url_scheme">com.moa.ledger</string>
 </resources>
