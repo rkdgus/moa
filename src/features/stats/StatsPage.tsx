@@ -1,3 +1,4 @@
+import { LoadingBar } from '../../components/Loading'
 import { useState } from 'react'
 import { FileSpreadsheet } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -79,7 +80,7 @@ export default function StatsPage() {
 
   return (
     <Page title="통계" action={<MonthPicker value={ym} onChange={setYm} />}>
-      {isLoading && <p className="text-muted">불러오는 중…</p>}
+      {isLoading && <LoadingBar />}
 
       <Button variant="ghost" className="mb-3 flex w-full items-center justify-center gap-2" disabled={exporting} onClick={downloadExcel}>
         <FileSpreadsheet size={20} aria-hidden />

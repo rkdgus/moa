@@ -5,6 +5,7 @@ import { useCategories } from '../../data/categories'
 import { useCards } from '../../data/cards'
 import { cardLabel } from '../../lib/stats'
 import CategoryIcon from '../../components/CategoryIcon'
+import { useBackClose } from '../../native/backHandler'
 import { useHousehold } from '../../app/HouseholdContext'
 import { formatKRW, parseAmountInput } from '../../lib/money'
 import { toKstDate } from '../../lib/month'
@@ -19,6 +20,7 @@ function occurredAtFor(date: string, nowIso: string): string {
 }
 
 export default function AddTransactionSheet({ onClose, initial }: { onClose: () => void; initial?: Transaction }) {
+  useBackClose(onClose)
   const { householdId } = useHousehold()
   const { data: categories = [] } = useCategories()
   const qc = useQueryClient()

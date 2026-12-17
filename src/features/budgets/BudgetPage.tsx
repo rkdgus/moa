@@ -11,6 +11,7 @@ import MonthPicker from '../../components/MonthPicker'
 import ProgressBar from '../../components/ProgressBar'
 import { Button, Page } from '../../components/ui'
 import type { Category } from '../../lib/types'
+import { useBackClose } from '../../native/backHandler'
 
 function statusText(r: Pick<BudgetRow, 'budget' | 'progress'>) {
   const { remaining, level } = r.progress
@@ -108,6 +109,7 @@ export default function BudgetPage() {
 }
 
 function BudgetEditor({ category, current, onClose, onSave }: { category: Category; current: number | null; onClose: () => void; onSave: (amount: number | null) => Promise<void> }) {
+  useBackClose(onClose)
   const [value, setValue] = useState(current ? current.toLocaleString('ko-KR') : '')
   const trimmed = value.trim()
   const amount = trimmed === '0' ? 0 : parseAmountInput(value)

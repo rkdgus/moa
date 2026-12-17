@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { useTransactions } from '../../data/transactions'
@@ -13,6 +14,8 @@ import MonthPicker from '../../components/MonthPicker'
 import ProgressBar from '../../components/ProgressBar'
 import { Card, Page, SectionTitle, Tile } from '../../components/ui'
 import TransactionRow from '../transactions/TransactionRow'
+import AddTransactionSheet from '../transactions/AddTransactionSheet'
+import type { Transaction } from '../../lib/types'
 
 /** 타일 안 금액: 한 줄 유지, 길면 한 단계 작게 */
 function Amount({ value, big }: { value: string; big?: boolean }) {
@@ -46,6 +49,7 @@ export default function HomePage() {
   const { data: categories = [] } = useCategories()
   const { data: budgets = [] } = useBudgets(ym)
   const { data: cards = [] } = useCards()
+  const [editing, setEditing] = useState<Transaction | null>(null)
 
   const sum = (type: 'income' | 'expense') => txs.reduce((s, t) => (t.type === type && t.amount !== null ? s + t.amount : s), 0)
   const income = sum('income')
@@ -163,11 +167,13 @@ export default function HomePage() {
           <ul>
             {txs.slice(0, 5).map((t) => (
               <TransactionRow key={t.id} t={t} category={t.category_id ? catById.get(t.category_id) : undefined} members={members}
-                payLabel={t.type === 'expense' ? paymentLabel(t, cards) : null} />
+                payLabel={t.type === 'expense' ? paymentLabel(t, cards) : null} onClick={() => setEditing(t)} />
             ))}
           </ul>
         )}
       </Card>
+
+      {editing && <AddTransactionSheet initial={editing} onClose={() => setEditing(null)} />}
     </Page>
   )
 }

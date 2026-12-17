@@ -1,3 +1,4 @@
+import { LoadingBar } from '../../components/Loading'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTransactions } from '../../data/transactions'
@@ -72,7 +73,7 @@ export default function TransactionListPage() {
         </button>
       </div>
 
-      {isLoading && <p className="text-muted">불러오는 중…</p>}
+      {isLoading && <LoadingBar />}
       {!isLoading && groups.length === 0 && <p className="py-10 text-center text-muted">내역이 없어요</p>}
 
       {groups.map(([day, items]) => {

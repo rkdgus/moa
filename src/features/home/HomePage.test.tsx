@@ -6,7 +6,7 @@ import { renderWithApp, cat, tx } from '../../test-utils'
 const st = vi.hoisted(() => ({ txs: [] as unknown[] }))
 vi.mock('../../data/transactions', () => ({
   useTransactions: () => ({ data: st.txs, isLoading: false }),
-  addTransaction: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(),
+  addTransaction: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(), confirmTransaction: vi.fn(),
 }))
 vi.mock('../../data/categories', () => ({ useCategories: () => ({ data: [cat('food', '식비'), cat('cafe', '카페'), cat('pay', '급여', 'income')] }) }))
 vi.mock('../../data/cards', () => ({
@@ -88,4 +88,13 @@ test('home expense tile steps font down for 7-digit amounts', () => {
   const amount = screen.getByLabelText('지출').querySelector('[data-amount]')!
   expect(amount.className).not.toContain('text-[28px]')
   expect(screen.getByLabelText('잔액').className).not.toContain('text-muted')
+})
+
+test('tapping a recent transaction opens its detail sheet', async () => {
+  const { default: userEvent } = await import('@testing-library/user-event')
+  st.txs = [tx({ amount: 11900, category_id: 'food', merchant: '땅스부대찌개 외도점' })]
+  renderWithApp(<HomePage />, '/?ym=2026-12')
+  await userEvent.click(screen.getByRole('button', { name: /땅스부대찌개 외도점/ }))
+  const sheet = screen.getByRole('dialog', { name: '내역 수정' })
+  expect(sheet).toHaveTextContent('11,900원')
 })
