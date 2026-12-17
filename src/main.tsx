@@ -5,9 +5,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AppRoutes } from './App'
 import { SessionProvider } from './data/household'
 import { registerServiceWorker } from './native/serviceWorker'
+import { installBackHandler } from './native/backHandler'
 import './index.css'
 
 void registerServiceWorker()
+installBackHandler()
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } })
 

@@ -1,4 +1,5 @@
 import NativeSetupBanner from './app/NativeSetupBanner'
+import { AppLoading as Loading } from './components/Loading'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useCurrentHousehold, useSession } from './data/household'
 import { HouseholdContext } from './app/HouseholdContext'
@@ -14,9 +15,6 @@ import BudgetPage from './features/budgets/BudgetPage'
 import StatsPage from './features/stats/StatsPage'
 import SettingsPage from './features/settings/SettingsPage'
 
-function Loading() {
-  return <div className="flex min-h-screen items-center justify-center text-muted">불러오는 중…</div>
-}
 
 function RequireAuth() {
   const { session, loading } = useSession()

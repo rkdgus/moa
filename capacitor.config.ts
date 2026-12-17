@@ -5,6 +5,8 @@ const config: CapacitorConfig = {
   appId: 'com.moa.ledger',
   appName: '모아가계부',
   webDir: 'dist',
+  // 웹이 뜨기 전 빈 화면도 앱 바탕색(크림)으로
+  backgroundColor: '#FAF6F0',
   server: {
     url: 'https://moa-ledger.pages.dev',
     androidScheme: 'https',

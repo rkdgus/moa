@@ -7,9 +7,20 @@
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>모아가계부</title>
+    <!-- 시작 화면: 자바스크립트가 뜨기 전에도 바로 보이도록 여기 둔다 (React 로딩 화면도 같은 클래스 사용) -->
+    <style>
+      html, body { background: #FAF6F0; margin: 0; }
+      .moa-loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: #FAF6F0; z-index: 50; }
+      .moa-loading img { width: 88px; height: 88px; animation: moa-pulse 1.6s ease-in-out infinite; }
+      .moa-bar { width: 148px; height: 6px; border-radius: 999px; background: #EFE4D4; overflow: hidden; }
+      .moa-bar > i { display: block; width: 40%; height: 100%; border-radius: 999px; background: #F6A945; animation: moa-slide 1.1s ease-in-out infinite; }
+      @keyframes moa-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+      @keyframes moa-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+      @media (prefers-reduced-motion: reduce) { .moa-loading img { animation: none; } .moa-bar > i { animation-duration: 2.4s; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="moa-loading" role="status" aria-label="불러오는 중"><img src="/icons/icon.svg" alt="" /><div class="moa-bar"><i></i></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -130,3 +130,11 @@ test('confirming a notification row never touches its card fields', async () => 
   expect(patch).not.toHaveProperty('card_id')
   expect(patch).not.toHaveProperty('card_issuer')
 })
+
+test('android back button closes the sheet', async () => {
+  const { handleBack } = await import('../../native/backHandler')
+  const onClose = vi.fn()
+  renderWithApp(<AddTransactionSheet onClose={onClose} />)
+  expect(handleBack()).toBe(true)
+  expect(onClose).toHaveBeenCalled()
+})
