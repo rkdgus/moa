@@ -11,16 +11,32 @@
     <style>
       html, body { background: #FAF6F0; margin: 0; }
       .moa-loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: #FAF6F0; z-index: 50; }
-      .moa-loading img { width: 88px; height: 88px; animation: moa-pulse 1.6s ease-in-out infinite; }
+      /* 카테고리 아이콘이 파스텔 타일 위에서 하나씩 톡톡 바뀐다 (아이콘 8개 × 0.55초) */
+      .moa-cycle { position: relative; width: 96px; height: 96px; }
+      .moa-cycle > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 30px; font-size: 48px; line-height: 1; opacity: 0; animation: moa-icon 4.4s cubic-bezier(.3,1.4,.5,1) infinite both; }
+      .moa-cycle > span:nth-child(1) { background: #FFE8D6; animation-delay: 0.0s; }
+      .moa-cycle > span:nth-child(2) { background: #D9F2E3; animation-delay: 0.55s; }
+      .moa-cycle > span:nth-child(3) { background: #DCEBFF; animation-delay: 1.1s; }
+      .moa-cycle > span:nth-child(4) { background: #FFE3EC; animation-delay: 1.65s; }
+      .moa-cycle > span:nth-child(5) { background: #EAE3FF; animation-delay: 2.2s; }
+      .moa-cycle > span:nth-child(6) { background: #FFE8D6; animation-delay: 2.75s; }
+      .moa-cycle > span:nth-child(7) { background: #D9F2E3; animation-delay: 3.3s; }
+      .moa-cycle > span:nth-child(8) { background: #DCEBFF; animation-delay: 3.85s; }
+      @keyframes moa-icon {
+        0% { opacity: 0; transform: translateY(18px) scale(.7); }
+        4.38% { opacity: 1; transform: translateY(0) scale(1); }
+        11.25% { opacity: 1; transform: translateY(0) scale(1); }
+        15.62% { opacity: 0; transform: translateY(-14px) scale(.85); }
+        100% { opacity: 0; transform: translateY(-14px) scale(.85); }
+      }
       .moa-bar { width: 148px; height: 6px; border-radius: 999px; background: #EFE4D4; overflow: hidden; }
       .moa-bar > i { display: block; width: 40%; height: 100%; border-radius: 999px; background: #F6A945; animation: moa-slide 1.1s ease-in-out infinite; }
       @keyframes moa-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
-      @keyframes moa-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
-      @media (prefers-reduced-motion: reduce) { .moa-loading img { animation: none; } .moa-bar > i { animation-duration: 2.4s; } }
+      @media (prefers-reduced-motion: reduce) { .moa-cycle > span { animation: none; } .moa-cycle > span:first-child { opacity: 1; } .moa-bar > i { animation-duration: 2.4s; } }
     </style>
   </head>
   <body>
-    <div id="root"><div class="moa-loading" role="status" aria-label="불러오는 중"><img src="/icons/icon.svg" alt="" /><div class="moa-bar"><i></i></div></div></div>
+    <div id="root"><div class="moa-loading" role="status" aria-label="불러오는 중"><div class="moa-cycle" aria-hidden="true"><span>🍚</span><span>🛒</span><span>⛽</span><span>☕</span><span>🛍️</span><span>🚌</span><span>🎬</span><span>💊</span></div><div class="moa-bar"><i></i></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
