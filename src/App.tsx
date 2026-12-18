@@ -1,4 +1,6 @@
 import NativeSetupBanner from './app/NativeSetupBanner'
+import { useQueryClient } from '@tanstack/react-query'
+import PullToRefresh from './components/PullToRefresh'
 import { AppLoading as Loading } from './components/Loading'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useCurrentHousehold, useSession } from './data/household'
@@ -24,9 +26,11 @@ function RequireAuth() {
   return <Outlet />
 }
 
+/** 쌓인 카드 알림 처리 + 화면을 아래로 당기면 알림 처리 후 모든 데이터를 다시 불러온다 */
 function NotificationProcessor() {
-  useNotificationProcessor()
-  return null
+  const run = useNotificationProcessor()
+  const qc = useQueryClient()
+  return <PullToRefresh onRefresh={async () => { await run(); await qc.invalidateQueries() }} />
 }
 
 function RequireHousehold() {
