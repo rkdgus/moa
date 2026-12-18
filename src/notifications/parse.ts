@@ -72,6 +72,9 @@ export const CARD_APP_PACKAGES: Record<string, Issuer> = {
 const KST_MS = 9 * 3600 * 1000
 
 // 결제가 아닌 카드 알림 (거절, 결제예정·청구 안내, 인사 등)
+// 결제 알림 표시: '승인'·'취소', 또는 삼성카드 알림톡의 "전자상거래이용"·"일반이용"처럼 '…이용'으로 끝나는 낱말
+// ("이용대금", "이용내역", "이용해" 같은 말은 해당하지 않는다)
+const PAYMENT_WORD = /승인|취소|[가-힣]+이용(?![가-힣])/
 const NOT_PAYMENT = /거절|실패|예정|결제일|명세|청구|감사합니다/
 // 금액처럼 보이지만 결제 금액이 아닌 줄 (누적, 한도, 잔액)
 const TOTALS = /(총\s*)?누적[^\d\n]*[\d,]+\s*원|(잔여|사용\s*가능|가용)?\s*한도[^\d\n]*[\d,]+\s*원|잔(여|액)[^\d\n]*[\d,]+\s*원/g
@@ -130,7 +133,7 @@ export function parseNotification(n: RawNotification): ParseResult {
   const issuer = isKakao ? detectIssuer(n.title) : CARD_APP_PACKAGES[n.packageName] ?? detectIssuer(`${n.title}\n${text}`)
 
   if (!issuer) return { kind: 'ignored', reason: '카드사 알림이 아님' }
-  if (!/승인|취소/.test(text) || NOT_PAYMENT.test(text)) return { kind: 'ignored', reason: '결제 알림이 아님' }
+  if (!PAYMENT_WORD.test(text) || NOT_PAYMENT.test(text)) return { kind: 'ignored', reason: '결제 알림이 아님' }
 
   const kind: ParsedPayment['kind'] = /취소/.test(text) ? 'cancel' : 'approval'
   const stripped = text.replace(TOTALS, '')

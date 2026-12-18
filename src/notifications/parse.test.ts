@@ -141,3 +141,21 @@ test('KakaoTalk title (card company) is never used as the merchant', () => {
   const r = parseNotification(raw({ packageName: 'com.kakao.talk', title: 'KB국민카드', body: 'KB국민카드1234승인\n12,000원 일시불\n12/15 14:30\n스타벅스강남점' }))
   expect(r).toMatchObject({ merchant: '스타벅스강남점' })
 })
+
+// 실제 캡처: 삼성카드 카톡 알림톡은 '승인' 대신 "전자상거래이용"처럼 '…이용'으로 온다
+test('Samsung Kakao alimtalk with "…이용" instead of 승인', () => {
+  const k = (body: string, postedAt: string) => parseNotification(raw({ packageName: 'com.kakao.talk', title: '삼성카드', body, postedAt }))
+  expect(k('삼성카드 유*영님 전자상거래이용\n12/18 18:25 쿠팡 13,900원', '2026-12-18T09:25:10Z')).toMatchObject({
+    kind: 'approval', issuer: 'samsung', amount: 13900, merchant: '쿠팡', approvedAt: '2026-12-18T09:25:00.000Z', last4: null,
+  })
+  expect(k('삼성카드 유*영님 전자상거래이용\n12/16 12:11 네이버파이낸\n19,600원', '2026-12-16T03:11:10Z')).toMatchObject({
+    kind: 'approval', issuer: 'samsung', amount: 19600, merchant: '네이버파이낸',
+  })
+  expect(k('삼성카드 홍*동님 일반이용\n12/18 12:00 GS25 3,000원', '2026-12-18T03:00:10Z')).toMatchObject({ kind: 'approval', amount: 3000, merchant: 'GS25' })
+})
+
+test('"이용" words that are not a payment stay ignored', () => {
+  const k = (body: string) => parseNotification(raw({ packageName: 'com.kakao.talk', title: '삼성카드', body }))
+  expect(k('삼성카드 이용대금 안내\n12월 이용금액 223,000원')).toMatchObject({ kind: 'ignored' })
+  expect(k('삼성카드 이용내역조회 서비스를 이용해 보세요')).toMatchObject({ kind: 'ignored' })
+})
