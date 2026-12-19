@@ -138,3 +138,19 @@ test('android back button closes the sheet', async () => {
   expect(handleBack()).toBe(true)
   expect(onClose).toHaveBeenCalled()
 })
+
+test('shows a spinner on the button while the edit is being saved', async () => {
+  let finish!: () => void
+  vi.mocked(confirmTransaction).mockImplementationOnce(() => new Promise<never>((r) => { finish = r as () => void }))
+  const onClose = vi.fn()
+  renderWithApp(<AddTransactionSheet onClose={onClose} initial={tx({ id: 't1', amount: 5000, category_id: 'c-food', memo: '점심' })} />)
+  await userEvent.clear(screen.getByLabelText('메모'))
+  await userEvent.type(screen.getByLabelText('메모'), '저녁')
+  await userEvent.click(screen.getByRole('button', { name: '저장' }))
+  const saving = screen.getByRole('button', { name: '저장 중' })
+  expect(saving).toBeDisabled()
+  expect(saving.querySelector('.animate-spin')).not.toBeNull()
+  expect(screen.getByRole('button', { name: '취소' })).toBeDisabled()
+  finish()
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+})

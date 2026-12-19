@@ -162,9 +162,17 @@ export default function AddTransactionSheet({ onClose, initial }: { onClose: () 
 
         {error && <p className="mt-2 text-sm text-danger">{error}</p>}
         <div className="mt-4 flex gap-2">
-          {initial && <Button variant="danger" type="button" onClick={remove}>삭제</Button>}
-          <Button variant="ghost" className="bg-cream" type="button" onClick={onClose}>취소</Button>
-          <Button className="flex-1" type="button" disabled={!canSave} onClick={save}>{initial?.status === 'pending' ? '확인' : '저장'}</Button>
+          {initial && <Button variant="danger" type="button" disabled={busy} onClick={remove}>삭제</Button>}
+          <Button variant="ghost" className="bg-cream" type="button" disabled={busy} onClick={onClose}>취소</Button>
+          {busy ? (
+            // 저장하는 동안: 버튼 색은 그대로 두고 동그라미가 돈다
+            <button className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-ink px-4 py-3.5 font-semibold text-cream" type="button" disabled aria-label="저장 중">
+              <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-cream/40 border-t-cream" />
+              저장 중…
+            </button>
+          ) : (
+            <Button className="flex-1" type="button" disabled={!canSave} onClick={save}>{initial?.status === 'pending' ? '확인' : '저장'}</Button>
+          )}
         </div>
       </div>
     </div>
