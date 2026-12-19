@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { useTransactions } from '../../data/transactions'
@@ -17,14 +17,31 @@ import TransactionRow from '../transactions/TransactionRow'
 import AddTransactionSheet from '../transactions/AddTransactionSheet'
 import type { Transaction } from '../../lib/types'
 
-/** 타일 안 금액: 한 줄 유지, 길면 한 단계 작게 */
+/**
+ * 타일 안 금액: 한 줄 유지. 실제로 그려진 폭을 재서 타일보다 넓으면 그만큼 글자를 줄인다
+ * (폰마다 화면 폭과 글자 크기 설정이 달라 글자 수만으로는 넘칠 수 있다)
+ */
 function Amount({ value, big }: { value: string; big?: boolean }) {
-  // 360px 폰 큰 타일 안쪽 폭 약 133px 기준으로 길이에 따라 단계적으로 줄인다
-  const n = value.length
-  const size = big
-    ? n <= 8 ? 'text-[28px]' : n <= 10 ? 'text-[22px]' : n <= 12 ? 'text-[19px]' : 'text-[16px]'
-    : n <= 9 ? 'text-lg' : 'text-[15px]'
-  return <p data-amount className={`whitespace-nowrap font-extrabold tabular-nums tracking-tight ${size}`}>{value}</p>
+  const ref = useRef<HTMLParagraphElement>(null)
+  const max = big ? 28 : 18
+  const min = big ? 14 : 12
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const fit = () => {
+      el.style.fontSize = `${max}px`
+      const avail = el.clientWidth
+      const need = el.scrollWidth
+      if (avail > 0 && need > avail) el.style.fontSize = `${Math.max(min, Math.floor((max * avail) / need * 10) / 10 - 0.5)}px`
+    }
+    fit()
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit)
+    if (el.parentElement) ro?.observe(el.parentElement)
+    // 글꼴이 늦게 내려오면 폭이 바뀌므로 다시 잰다
+    document.fonts?.ready.then(fit).catch(() => {})
+    return () => ro?.disconnect()
+  }, [value, max, min])
+  return <p ref={ref} data-amount style={{ fontSize: max }} className="whitespace-nowrap font-extrabold tabular-nums tracking-tight">{value}</p>
 }
 
 function Ring({ ratio }: { ratio: number }) {
