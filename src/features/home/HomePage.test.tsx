@@ -82,12 +82,22 @@ test('home tiles keep long amounts on one line', () => {
   expect(amount.className).toContain('whitespace-nowrap')
 })
 
-test('home expense tile steps font down for 7-digit amounts', () => {
-  st.txs = [tx({ amount: 1234567, category_id: 'food' })]
-  renderWithApp(<HomePage />, '/?ym=2026-12')
-  const amount = screen.getByLabelText('지출').querySelector('[data-amount]')!
-  expect(amount.className).not.toContain('text-[28px]')
-  expect(screen.getByLabelText('잔액').className).not.toContain('text-muted')
+test('home amount shrinks to fit the tile when it is wider than the tile (big phone fonts, narrow screens)', () => {
+  // 글자 너비 = 글자 크기 × 5, 타일 안쪽 폭 = 100px 로 흉내 낸다
+  const cw = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.dataset.amount !== undefined ? 100 : 0 })
+  const sw = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) { return (parseFloat(this.style.fontSize) || 28) * 5 })
+  try {
+    st.txs = [tx({ amount: 342470, category_id: 'food' })]
+    renderWithApp(<HomePage />, '/?ym=2026-12')
+    const amount = screen.getByLabelText('지출').querySelector<HTMLElement>('[data-amount]')!
+    const size = parseFloat(amount.style.fontSize)
+    expect(size * 5).toBeLessThanOrEqual(100)
+    expect(size).toBeGreaterThanOrEqual(14)
+    expect(screen.getByLabelText('잔액').className).not.toContain('text-muted')
+  } finally {
+    cw.mockRestore()
+    sw.mockRestore()
+  }
 })
 
 test('tapping a recent transaction opens its detail sheet', async () => {
