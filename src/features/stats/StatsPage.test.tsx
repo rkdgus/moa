@@ -8,7 +8,7 @@ const st = vi.hoisted(() => ({ txs: [] as unknown[] }))
 vi.mock('../../data/transactions', () => ({
   useTransactionsBetween: () => ({ data: st.txs, isLoading: false }),
 }))
-vi.mock('../../data/categories', () => ({ useCategories: () => ({ data: [cat('food', '식비')] }) }))
+vi.mock('../../data/categories', () => ({ useCategories: () => ({ data: [cat('food', '식비'), cat('cafe', '카페')] }) }))
 vi.mock('../../data/cards', () => ({
   useCards: () => ({ data: [{ id: 'card1', household_id: 'h1', owner_id: 'u-mom', issuer: 'kb', last4: '1234', nickname: null }] }),
 }))
@@ -48,4 +48,27 @@ test('excel button explains failures', async () => {
   renderWithApp(<StatsPage />, '/stats?ym=2026-11')
   await userEvent.click(screen.getByRole('button', { name: /엑셀로 받기/ }))
   expect(await screen.findByRole('alert')).toHaveTextContent('엑셀 파일을 만들지 못했어요')
+})
+
+test('category changes vs last month (same days so far)', () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-21T06:00:00Z'))
+  try {
+    st.txs = [
+      tx({ amount: 90000, category_id: 'food', occurred_at: '2026-12-05T03:00:00Z' }),
+      tx({ amount: 40000, category_id: 'food', occurred_at: '2026-11-05T03:00:00Z' }),
+      tx({ amount: 12000, category_id: 'cafe', occurred_at: '2026-11-06T03:00:00Z' }),
+      tx({ amount: 99000, category_id: 'cafe', occurred_at: '2026-11-28T03:00:00Z' }),
+    ]
+    renderWithApp(<StatsPage />, '/stats?ym=2026-12')
+    expect(screen.getByRole('heading', { name: '지난달 이맘때와 비교' })).toBeInTheDocument()
+    const items = screen.getByRole('list', { name: '지난달과 비교' }).querySelectorAll('li')
+    expect(items[0]).toHaveTextContent('식비')
+    expect(items[0]).toHaveTextContent('+50,000원')
+    expect(items[0]).toHaveTextContent('지난달 40,000원')
+    expect(items[1]).toHaveTextContent('카페')
+    expect(items[1]).toHaveTextContent('-12,000원')
+  } finally {
+    vi.useRealTimers()
+  }
 })

@@ -7,7 +7,8 @@ import { useCategories } from '../../data/categories'
 import { useCards } from '../../data/cards'
 import { useHousehold } from '../../app/HouseholdContext'
 import { useMonthParam } from '../../app/useMonthParam'
-import { lastMonths, toYearMonth } from '../../lib/month'
+import { currentYearMonth, lastMonths, shiftMonth, toYearMonth } from '../../lib/month'
+import { categoryCompare } from '../../lib/compare'
 import { formatKRW } from '../../lib/money'
 import { categoryShare, memberSpend, monthlyTrend, paymentMethodShare } from '../../lib/stats'
 import MonthPicker from '../../components/MonthPicker'
@@ -57,6 +58,9 @@ export default function StatsPage() {
   const shares = categoryShare(thisMonth, categories)
   const byMember = memberSpend(thisMonth, members)
   const byPayment = paymentMethodShare(thisMonth, cards)
+  const prevYm = shiftMonth(ym, -1)
+  const changes = categoryCompare(thisMonth, txs.filter((t) => toYearMonth(t.occurred_at) === prevYm), categories, ym).slice(0, 5)
+  const toDate = ym === currentYearMonth()
   const [exporting, setExporting] = useState(false)
   const [exportMsg, setExportMsg] = useState<{ text: string; error: boolean } | null>(null)
 
@@ -125,6 +129,25 @@ export default function StatsPage() {
           rows={shares.map((s) => ({ key: s.categoryId ?? 'none', name: s.name, amount: s.amount, sub: `${Math.round(s.ratio * 100)}%` }))}
         />
       </Card>
+
+      {changes.length > 0 && (
+        <Card className="mb-3">
+          <SectionTitle>{toDate ? '지난달 이맘때와 비교' : '지난달과 비교'}</SectionTitle>
+          <ul aria-label="지난달과 비교" className="space-y-2.5">
+            {changes.map((c) => (
+              <li key={c.categoryId ?? 'none'} className="flex items-center justify-between gap-2 text-sm">
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{c.name}</span>
+                  <span className="block text-xs tabular-nums text-muted">지난달 {formatKRW(c.previous)} → {formatKRW(c.current)}</span>
+                </span>
+                <span className={`whitespace-nowrap font-bold tabular-nums ${c.diff > 0 ? 'text-[#B7701F]' : 'text-[#2F855A]'}`}>
+                  {c.diff > 0 ? '+' : '-'}{formatKRW(Math.abs(c.diff))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Card className="mb-3">
         <SectionTitle>{monthLabel(ym)} 결제수단별</SectionTitle>

@@ -10,6 +10,8 @@ import { useMonthParam } from '../../app/useMonthParam'
 import { summarizeBudgets } from '../../lib/budget'
 import { cardGoalProgress, paymentMethodShare, paymentLabel } from '../../lib/stats'
 import { formatKRW } from '../../lib/money'
+import { monthCompare } from '../../lib/compare'
+import { shiftMonth } from '../../lib/month'
 import MonthPicker from '../../components/MonthPicker'
 import ProgressBar from '../../components/ProgressBar'
 import { Card, Page, SectionTitle, Tile } from '../../components/ui'
@@ -63,6 +65,7 @@ export default function HomePage() {
   const [ym, setYm] = useMonthParam()
   const { householdName, members } = useHousehold()
   const { data: txs = [] } = useTransactions(ym)
+  const { data: prevTxs = [] } = useTransactions(shiftMonth(ym, -1))
   const { data: categories = [] } = useCategories()
   const { data: budgets = [] } = useBudgets(ym)
   const { data: cards = [] } = useCards()
@@ -83,6 +86,7 @@ export default function HomePage() {
     .slice(0, 3)
   const catById = new Map(categories.map((c) => [c.id, c]))
 
+  const vsLast = monthCompare(txs, prevTxs, ym)
   const share = paymentMethodShare(txs, cards)
   const goals = cardGoalProgress(txs, cards)
   const payRows = share.length > 5
@@ -139,6 +143,12 @@ export default function HomePage() {
         </Tile>
       </div>
 
+      {vsLast && (
+        <p className={`mb-3 rounded-2xl px-4 py-3 text-sm font-semibold ${vsLast.diff > 0 ? 'bg-[#FFF1DC] text-[#8A4B0F]' : 'bg-mint text-ink'}`}>
+          {vsLast.toDate ? '지난달 이맘때' : '지난달'}
+          {vsLast.diff === 0 ? '와 같아요' : `보다 ${formatKRW(Math.abs(vsLast.diff))} ${vsLast.diff > 0 ? '더' : '덜'} 썼어요`}
+        </p>
+      )}
       {warnings.length > 0 && (
         <Card className="mb-3">
           <SectionTitle>예산 경고</SectionTitle>

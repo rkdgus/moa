@@ -3,9 +3,9 @@ import { vi } from 'vitest'
 import HomePage from './HomePage'
 import { renderWithApp, cat, tx } from '../../test-utils'
 
-const st = vi.hoisted(() => ({ txs: [] as unknown[] }))
+const st = vi.hoisted(() => ({ txs: [] as unknown[], prev: [] as unknown[] }))
 vi.mock('../../data/transactions', () => ({
-  useTransactions: () => ({ data: st.txs, isLoading: false }),
+  useTransactions: (ym: string) => ({ data: ym === '2026-11' ? st.prev : st.txs, isLoading: false }),
   addTransaction: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(), confirmTransaction: vi.fn(),
 }))
 vi.mock('../../data/categories', () => ({ useCategories: () => ({ data: [cat('food', '식비'), cat('cafe', '카페'), cat('pay', '급여', 'income')] }) }))
@@ -131,4 +131,23 @@ test('cards without a target show no target line', () => {
   renderWithApp(<HomePage />, '/?ym=2026-12')
   expect(screen.queryByRole('progressbar', { name: /실적/ })).toBeNull()
   expect(screen.getByRole('list', { name: '결제수단별' })).not.toHaveTextContent('실적')
+})
+
+describe('compared with last month', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-21T06:00:00Z')) })
+  afterEach(() => { vi.useRealTimers(); st.prev = [] })
+
+  test('says how much less was spent than by this day last month', () => {
+    st.txs = [tx({ amount: 150000, category_id: 'food', occurred_at: '2026-12-05T03:00:00Z' })]
+    st.prev = [tx({ amount: 200000, category_id: 'food', occurred_at: '2026-11-05T03:00:00Z' })]
+    renderWithApp(<HomePage />, '/?ym=2026-12')
+    expect(screen.getByText('지난달 이맘때보다 50,000원 덜 썼어요')).toBeInTheDocument()
+  })
+
+  test('no line when last month had no spending', () => {
+    st.txs = [tx({ amount: 30000, category_id: 'food', occurred_at: '2026-12-03T03:00:00Z' })]
+    st.prev = []
+    renderWithApp(<HomePage />, '/?ym=2026-12')
+    expect(screen.queryByText(/지난달/)).toBeNull()
+  })
 })
