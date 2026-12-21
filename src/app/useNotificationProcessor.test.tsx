@@ -6,8 +6,10 @@ import { HouseholdContext } from './HouseholdContext'
 import { testHousehold } from '../test-utils'
 import { processNotifications } from '../data/notifications'
 import { useNotificationProcessor } from './useNotificationProcessor'
+import { materializeRecurring } from '../data/recurring'
 
 vi.mock('../data/notifications', () => ({ processNotifications: vi.fn() }))
+vi.mock('../data/recurring', () => ({ materializeRecurring: vi.fn().mockResolvedValue(0) }))
 
 function wrapper(qc: QueryClient) {
   return ({ children }: { children: ReactNode }) => (
@@ -63,4 +65,15 @@ test('keeps processing periodically while open', async () => {
   await vi.advanceTimersByTimeAsync(30_000)
   expect(processNotifications).toHaveBeenCalledTimes(2)
   vi.useRealTimers()
+})
+
+test('fixed expenses due today are recorded before notifications and refresh the screens', async () => {
+  vi.mocked(processNotifications).mockResolvedValue({ processed: 0 })
+  vi.mocked(materializeRecurring).mockResolvedValueOnce(1)
+  const qc = new QueryClient()
+  const spy = vi.spyOn(qc, 'invalidateQueries')
+  renderHook(() => useNotificationProcessor(), { wrapper: wrapper(qc) })
+  await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['tx'] }))
+  expect(materializeRecurring).toHaveBeenCalledWith('h1', 'u-mom')
+  expect(vi.mocked(materializeRecurring).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(processNotifications).mock.invocationCallOrder.at(-1)!)
 })

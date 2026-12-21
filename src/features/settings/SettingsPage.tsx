@@ -5,6 +5,7 @@ import { Button, Page, Card } from '../../components/ui'
 import CategoryManager from './CategoryManager'
 import CardManager from './CardManager'
 import NotificationLab from './NotificationLab'
+import RecurringManager from './RecurringManager'
 import DeviceManager from './DeviceManager'
 import PasswordSetting from './PasswordSetting'
 
@@ -59,6 +60,11 @@ export default function SettingsPage() {
       <Card className="mb-3">
         <h2 className="mb-3 text-[17px] font-bold">비밀번호</h2>
         <PasswordSetting />
+      </Card>
+
+      <Card className="mb-3">
+        <h2 className="mb-3 text-[17px] font-bold">고정지출</h2>
+        <RecurringManager />
       </Card>
 
       <Card className="mb-3">
