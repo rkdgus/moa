@@ -112,3 +112,8 @@ describe('paymentLabel', () => {
     expect(paymentLabel({ ...base, payment_method: null }, cards)).toBeNull()
   })
 })
+
+test('bank account payments are labeled by bank', () => {
+  expect(paymentLabel(tx({ amount: 35000, payment_method: 'bank', bank: 'nh' }), [])).toBe('NH농협은행')
+  expect(paymentMethodShare([tx({ amount: 35000, payment_method: 'bank', bank: 'nh' })], [])).toEqual([{ key: 'bank:nh', label: 'NH농협은행', amount: 35000, ratio: 1 }])
+})

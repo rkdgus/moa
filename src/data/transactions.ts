@@ -5,7 +5,7 @@ import type { PaymentMethod, Transaction, TxType } from '../lib/types'
 import { useHousehold } from '../app/HouseholdContext'
 import { normalizeMerchant } from '../notifications/merchant'
 
-const COLS = 'id, household_id, occurred_at, amount, type, category_id, memo, merchant, author_id, source, status, created_at, updated_at, card_id, card_issuer, card_last4, installment_plan_id, installment_seq, original_currency, original_amount, payment_method'
+const COLS = 'id, household_id, occurred_at, amount, type, category_id, memo, merchant, author_id, source, status, created_at, updated_at, card_id, card_issuer, card_last4, installment_plan_id, installment_seq, original_currency, original_amount, payment_method, bank'
 
 export async function listTransactionsBetween(householdId: string, fromYm: YearMonth, toYm: YearMonth): Promise<Transaction[]> {
   const { data, error } = await supabase

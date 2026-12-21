@@ -15,6 +15,9 @@ export interface ExistingTx {
   cancelled?: boolean
   /** 외화 결제의 원래 금액 */
   originalAmount?: number | null
+  /** 은행 알림으로 생긴 내역의 은행 */
+  bank?: string | null
+  type?: TxType
 }
 
 export interface NewNotificationTx {
@@ -48,7 +51,7 @@ export const DUPLICATE_WINDOW_MS = 3 * 60 * 1000
 const CANCEL_LOOKBACK_MS = 60 * 24 * 3600 * 1000
 const KST_MS = 9 * 3600 * 1000
 
-const base = (p: Partial<NewNotificationTx> & Pick<NewNotificationTx, 'occurredAt'>): NewNotificationTx => ({
+export const base = (p: Partial<NewNotificationTx> & Pick<NewNotificationTx, 'occurredAt'>): NewNotificationTx => ({
   amount: null, type: 'expense', merchant: null, memo: null, status: 'pending', installmentSeq: null,
   approvalNo: null, originalCurrency: null, originalAmount: null, ...p,
 })

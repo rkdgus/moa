@@ -29,6 +29,21 @@ class CapturedNotificationTest {
         assertEquals("KB국민", CapturedNotification.from("com.kakao.talk", "KB국민", "취소 5,000원", null, 1L)!!.title)
     }
 
+    @Test fun samsungAlimtalkWithIyongPasses() {
+        assertEquals("삼성카드", CapturedNotification.from("com.kakao.talk", "삼성카드", "삼성카드 유*영님 전자상거래이용\n12/18 18:25 쿠팡 13,900원", null, 1L)!!.title)
+    }
+
+    @Test fun bankAlimtalkPassesButOnlyForMoneyMovement() {
+        assertEquals("KB국민은행", CapturedNotification.from("com.kakao.talk", "KB국민은행", "[KB]12/21 09:00 홍길동 입금 100,000", null, 1L)!!.title)
+        assertEquals("카카오뱅크", CapturedNotification.from("com.kakao.talk", "카카오뱅크", "김철수님에게 12,000원 출금", null, 1L)!!.title)
+        assertNull(CapturedNotification.from("com.kakao.talk", "신한은행", "이번 달 금리 우대 혜택 안내", null, 1L))
+        assertNull(CapturedNotification.from("com.kakao.talk", "친구", "입금했어 확인해", null, 1L))
+    }
+
+    @Test fun bankAppsAreNotFilteredByText() {
+        assertEquals("입금 50,000", CapturedNotification.from("com.kbstar.kbbank", "KB스타뱅킹", "입금 50,000", null, 1L)!!.body)
+    }
+
     @Test fun cardAppsAreNotFilteredByText() {
         assertEquals("이용 안내 3,000원", CapturedNotification.from("kr.co.samsungcard.mpocket", "알림", "이용 안내 3,000원", null, 1L)!!.body)
     }

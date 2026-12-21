@@ -82,13 +82,13 @@ const FOREIGN = /(USD|US\$|EUR|JPY|CNY|GBP|\$)\s*([\d,]+(?:\.\d+)?)/i
 // 가맹점 후보에서 지울 표시들
 const NOISE = /\(\s*[\d,]+\s*원\s*\)|[\d,]+\s*원|(USD|US\$|EUR|JPY|CNY|GBP|\$)\s*[\d,]+(\.\d+)?|일시불|\d{1,2}\s*개월|\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2}/gi
 
-function detectIssuer(text: string): Issuer | null {
+export function detectIssuer(text: string): Issuer | null {
   for (const [issuer, re] of ISSUER_PATTERNS) if (re.test(text)) return issuer
   return null
 }
 
 /** "12/15 14:30" → 받은 시각과 가장 가까운 해로 연도를 정한다 */
-function parseDateTime(text: string, postedAt: string): { iso: string; index: number; length: number } | null {
+export function parseDateTime(text: string, postedAt: string): { iso: string; index: number; length: number } | null {
   const m = /(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/.exec(text)
   if (!m) return null
   const [, mo, d, h, mi] = m.map(Number) as unknown as number[]

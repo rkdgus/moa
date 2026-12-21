@@ -53,6 +53,16 @@ test('non-allowed package rejected', async () => {
   expect((await t.db.query(`select 1 from raw_notifications`)).rows).toHaveLength(0)
 })
 
+test('bank apps are accepted and bank rows can be saved (0009)', async () => {
+  const d = await register(alice)
+  await send(d.device_key, 'com.kbstar.kbbank', '[KB]12/21 09:00 홍길동 입금 100,000')
+  expect((await t.db.query(`select package_name from raw_notifications`)).rows).toEqual([{ package_name: 'com.kbstar.kbbank' }])
+  await t.asUser(alice, (q) => q(
+    `insert into transactions (household_id, occurred_at, amount, type, source, status, payment_method, bank) values ($1, now(), 100000, 'income', 'notification', 'confirmed', 'bank', 'kb')`, [hid]))
+  await expect(t.asUser(alice, (q) => q(
+    `insert into transactions (household_id, occurred_at, amount, type, payment_method, bank) values ($1, now(), 1, 'income', 'bank', 'nowhere')`, [hid]))).rejects.toThrow()
+})
+
 test('non-member cannot register or revoke', async () => {
   const d = await register(alice)
   await expect(register(eve)).rejects.toThrow()

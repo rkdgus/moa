@@ -1,3 +1,4 @@
+import { BANK_NAMES, type Bank } from '../notifications/bank'
 import { toYearMonth, type YearMonth } from './month'
 import type { Card, Category, Member, Transaction } from './types'
 import { ISSUER_NAMES, type Issuer } from '../notifications/parse'
@@ -52,6 +53,7 @@ export function paymentKey(t: Transaction, byId: Map<string, Card>): { key: stri
   const card = t.card_id ? byId.get(t.card_id) : undefined
   if (card) return { key: `card:${card.id}`, label: cardLabel(card) }
   if (t.card_issuer) return { key: `issuer:${t.card_issuer}`, label: ISSUER_NAMES[t.card_issuer as Issuer] ?? t.card_issuer }
+  if (t.payment_method === 'bank' && t.bank) return { key: `bank:${t.bank}`, label: BANK_NAMES[t.bank as Bank] ?? '계좌' }
   if (t.payment_method === 'cash') return { key: 'cash', label: '현금' }
   return { key: 'none', label: '미지정' }
 }

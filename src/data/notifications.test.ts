@@ -103,3 +103,46 @@ test('cancel soft-cancels; same cancel via KakaoTalk does not create a refund', 
   expect(txs).toHaveLength(1)
   expect(cancelled).toEqual([txs[0].id])
 })
+
+describe('bank notifications', () => {
+  const KB_DEP = '[KB]12/21 09:00\n123456**789\n(주)모아상사\n입금\n3,200,000\n잔액5,432,100'
+
+  test('deposit becomes a confirmed income on the bank, with the counterparty rule category', async () => {
+    const { deps, txs, marks } = memDeps([row('r1', { packageName: 'com.kbstar.kbbank', title: 'KB스타뱅킹', body: KB_DEP })], { rules: { 모아상사: 'cat-pay' } })
+    await processNotifications('h1', deps)
+    expect(txs).toHaveLength(1)
+    expect(txs[0]).toMatchObject({
+      type: 'income', status: 'confirmed', amount: 3200000, merchant: '(주)모아상사', category_id: 'cat-pay',
+      payment_method: 'bank', bank: 'kb', card_issuer: null, card_id: null, source: 'notification', raw_notification_id: 'r1',
+    })
+    expect(marks.r1.status).toBe('parsed')
+  })
+
+  test('same deposit via the bank app and 알림톡 is recorded once', async () => {
+    const { deps, txs, marks } = memDeps([
+      row('r1', { packageName: 'com.kbstar.kbbank', title: 'KB스타뱅킹', body: KB_DEP }),
+      row('r2', { packageName: 'com.kakao.talk', title: 'KB국민은행', body: KB_DEP }),
+    ])
+    await processNotifications('h1', deps)
+    expect(txs).toHaveLength(1)
+    expect(marks.r2).toMatchObject({ status: 'parsed', transactionId: txs[0].id })
+  })
+
+  test('withdrawal goes to the check list; card bill auto-debit is skipped', async () => {
+    const { deps, txs, marks } = memDeps([
+      row('r1', { packageName: 'nh.smart.banking', title: 'NH스마트뱅킹', body: '농협 출금35,000원\n12/21 09:00 351-****-5678 관리비 잔액1,234,000원' }),
+      row('r2', { packageName: 'nh.smart.banking', title: 'NH스마트뱅킹', body: '농협 출금523,000원\n12/21 09:05 351-****-5678 롯데카드 잔액711,000원' }),
+    ])
+    await processNotifications('h1', deps)
+    expect(txs).toHaveLength(1)
+    expect(txs[0]).toMatchObject({ type: 'expense', status: 'pending', amount: 35000, merchant: '관리비', payment_method: 'bank', bank: 'nh' })
+    expect(marks.r2).toMatchObject({ status: 'ignored', parseError: '카드값 자동이체' })
+  })
+
+  test('bank notice with no readable amount lands in the check list with the raw text', async () => {
+    const { deps, txs, marks } = memDeps([row('r1', { packageName: 'com.kbstar.kbbank', title: 'KB스타뱅킹', body: '입금 내역이 있습니다' })])
+    await processNotifications('h1', deps)
+    expect(txs[0]).toMatchObject({ amount: null, status: 'pending', payment_method: 'bank', bank: 'kb' })
+    expect(marks.r1).toMatchObject({ status: 'failed', parseError: '금액을 찾지 못함' })
+  })
+})

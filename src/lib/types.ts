@@ -1,7 +1,7 @@
 export type TxType = 'income' | 'expense'
 export type TxStatus = 'pending' | 'confirmed'
 export type TxSource = 'manual' | 'notification' | 'excel'
-export type PaymentMethod = 'cash' | 'card'
+export type PaymentMethod = 'cash' | 'card' | 'bank'
 
 export interface Transaction {
   id: string
@@ -24,7 +24,9 @@ export interface Transaction {
   installment_seq?: number | null
   original_currency?: string | null
   original_amount?: number | null
-  payment_method?: 'cash' | 'card' | null
+  payment_method?: PaymentMethod | null
+  /** 은행 입출금 알림으로 생긴 내역의 은행 (notifications/bank.ts 의 Bank) */
+  bank?: string | null
   cancelled_at?: string | null
 }
 

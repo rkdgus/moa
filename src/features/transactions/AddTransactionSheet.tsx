@@ -63,7 +63,7 @@ export default function AddTransactionSheet({ onClose, initial }: { onClose: () 
   // 알림으로 들어온 내역은 카드 정보가 중복·취소 짝 찾기에 쓰이므로 손대지 않는다
   const fromNotification = initial?.source === 'notification'
 
-  function paymentFields(): { payment_method: 'cash' | 'card' | null; card_id: string | null; card_issuer: string | null } {
+  function paymentFields(): { payment_method: Transaction['payment_method']; card_id: string | null; card_issuer: string | null } {
     if (type === 'income') return { payment_method: null, card_id: null, card_issuer: null }
     if (method === 'cash') return { payment_method: 'cash', card_id: null, card_issuer: null }
     const card = cards.find((c) => c.id === method)

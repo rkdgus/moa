@@ -3,6 +3,7 @@ import type { Card, TxStatus, TxType } from '../lib/types'
 import { parseNotification, type Issuer, type RawNotification } from '../notifications/parse'
 import { decide, type ExistingTx, type NewNotificationTx } from '../notifications/decide'
 import { normalizeMerchant } from '../notifications/merchant'
+import { decideBank, parseBankNotification, type Bank } from '../notifications/bank'
 
 export type RawRow = RawNotification
 
@@ -18,8 +19,10 @@ export interface TxInsert {
   source: 'notification'
   status: TxStatus
   card_id: string | null
-  card_issuer: Issuer
-  payment_method: 'card'
+  card_issuer: Issuer | null
+  payment_method: 'card' | 'bank'
+  /** 은행 알림으로 생긴 내역의 은행 */
+  bank?: Bank | null
   card_last4: string | null
   raw_notification_id: string | null
   approval_no: string | null
@@ -85,6 +88,42 @@ export async function processNotifications(householdId: string, deps: ProcessorD
 
   for (const raw of raws) {
     try {
+      // 은행 입출금 알림은 따로 처리한다
+      const bankParsed = parseBankNotification(raw)
+      if (bankParsed) {
+        const bankRow = (tx: NewNotificationTx): TxInsert => ({
+          household_id: householdId, occurred_at: tx.occurredAt, amount: tx.amount, type: tx.type,
+          category_id: tx.merchant ? rules.get(normalizeMerchant(tx.merchant)) ?? null : null,
+          memo: tx.memo, merchant: tx.merchant, author_id: raw.deviceUserId, source: 'notification', status: tx.status,
+          card_id: null, card_issuer: null, payment_method: 'bank', bank: bankParsed.bank, card_last4: null,
+          raw_notification_id: raw.id, approval_no: null, installment_plan_id: null, installment_seq: null,
+          original_currency: null, original_amount: null,
+        })
+        const insertBank = async (r: TxInsert) => {
+          const [id] = await deps.insertTxs([r])
+          recent.push({
+            id, cardIssuer: null, last4: null, amount: r.amount, merchant: r.merchant, occurredAt: r.occurred_at,
+            approvalNo: null, installmentPlanId: null, cancelled: false, bank: r.bank ?? null, type: r.type,
+          })
+          return id
+        }
+        if (bankParsed.kind === 'ignored') {
+          await deps.markRaw(raw.id, { status: 'ignored', parseError: bankParsed.reason })
+        } else if (bankParsed.kind === 'failed') {
+          const id = await insertBank(bankRow({
+            occurredAt: raw.postedAt, amount: null, type: 'expense', merchant: null, memo: [raw.title, raw.body].filter(Boolean).join('\n'),
+            status: 'pending', installmentSeq: null, approvalNo: null, originalCurrency: null, originalAmount: null,
+          }))
+          await deps.markRaw(raw.id, { status: 'failed', transactionId: id, parseError: bankParsed.reason })
+        } else {
+          const d = decideBank(bankParsed, recent)
+          if (d.action === 'ignore') await deps.markRaw(raw.id, { status: 'ignored', parseError: d.reason })
+          else if (d.action === 'duplicate') await deps.markRaw(raw.id, { status: 'parsed', transactionId: d.txId })
+          else await deps.markRaw(raw.id, { status: 'parsed', transactionId: await insertBank(bankRow(d.tx)) })
+        }
+        continue
+      }
+
       const parsed = parseNotification(raw)
       const d = decide(parsed, raw, recent, { planTotals })
       const issuer = parsed.kind === 'ignored' ? null : parsed.issuer
@@ -182,15 +221,17 @@ export const supabaseDeps: ProcessorDeps = {
   },
   async recentTxs(householdId, sinceIso) {
     const rows = check(await supabase.from('transactions')
-      .select('id, card_issuer, card_last4, amount, merchant, occurred_at, approval_no, installment_plan_id, cancelled_at, original_amount')
+      .select('id, card_issuer, card_last4, amount, merchant, occurred_at, approval_no, installment_plan_id, cancelled_at, original_amount, bank, type')
       .eq('household_id', householdId).eq('source', 'notification').gte('occurred_at', sinceIso)) as unknown as Array<{
         id: string; card_issuer: Issuer | null; card_last4: string | null; amount: number | null; merchant: string | null
         occurred_at: string; approval_no: string | null; installment_plan_id: string | null; cancelled_at: string | null; original_amount: number | null
+        bank: string | null; type: TxType
       }>
     return (rows ?? []).map((r) => ({
       id: r.id, cardIssuer: r.card_issuer, last4: r.card_last4, amount: r.amount, merchant: r.merchant,
       occurredAt: r.occurred_at, approvalNo: r.approval_no, installmentPlanId: r.installment_plan_id,
       cancelled: r.cancelled_at !== null, originalAmount: r.original_amount === null ? null : Number(r.original_amount),
+      bank: r.bank, type: r.type,
     }))
   },
   async planTotals(planIds) {

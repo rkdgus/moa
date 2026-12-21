@@ -24,7 +24,7 @@ test('not shown on web', () => {
 
 test('permission off: asks to allow notification access', async () => {
   renderWithApp(<NativeSetupBanner />)
-  expect(await screen.findByText('카드 알림을 읽으려면 알림 접근을 허용해 주세요')).toBeInTheDocument()
+  expect(await screen.findByText('카드·은행 알림을 읽으려면 알림 접근을 허용해 주세요')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: '허용하러 가기' }))
   expect(MoaBridge.openListenerSettings).toHaveBeenCalled()
 })
