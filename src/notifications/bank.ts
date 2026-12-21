@@ -1,4 +1,4 @@
-import { base, DUPLICATE_WINDOW_MS, type ExistingTx, type NewNotificationTx } from './decide'
+import { base, DUPLICATE_WINDOW_MS, matchRecurring, type ExistingTx, type NewNotificationTx } from './decide'
 import { KAKAO_PACKAGE, detectIssuer, parseDateTime, type RawNotification } from './parse'
 
 /** 은행 입출금 알림 (카드 알림과 따로 읽는다) */
@@ -128,6 +128,8 @@ export function decideBank(p: Extract<BankParse, { kind: 'deposit' | 'withdrawal
 
   if (p.kind === 'withdrawal') {
     if (p.cardBill) return { action: 'ignore', reason: '카드값 자동이체' }
+    const fixed = matchRecurring(recent, p.amount, p.occurredAt, null)
+    if (fixed) return { action: 'duplicate', txId: fixed.id }
     const card = recent.find((e) => !!e.cardIssuer && !e.cancelled && near(e, CARD_MATCH_WINDOW_MS))
     if (card) return { action: 'duplicate', txId: card.id }
   }

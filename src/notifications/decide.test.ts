@@ -102,3 +102,11 @@ test('foreign cancel matches original amount', () => {
   const recent = [ex({ id: 'a', amount: null, originalAmount: 9.99, merchant: 'NETFLIX' }), ex({ id: 'b', amount: null, originalAmount: 15.99, merchant: 'NETFLIX' })]
   expect(decide(p({ kind: 'cancel', amount: null, currency: 'USD', originalAmount: 15.99, merchant: 'NETFLIX' }), raw, recent)).toEqual({ action: 'cancel', txIds: ['b'], planId: null })
 })
+
+test('a card payment matching an already-recorded fixed expense (same amount, within 3 days) is the same money', () => {
+  const rec = ex({ id: 'fx', amount: 17000, merchant: '넷플릭스', occurredAt: '2026-12-14T00:00:00Z', recurring: true, cardIssuer: null })
+  expect(decide(p({ amount: 17000, merchant: 'NETFLIX.COM' }), raw, [rec])).toEqual({ action: 'duplicate', txId: 'fx' })
+  // 다른 카드사로 정해 둔 고정지출이나 3일 넘게 떨어진 건 다른 돈
+  expect(decide(p({ amount: 17000, merchant: 'NETFLIX.COM' }), raw, [{ ...rec, cardIssuer: 'lotte' }]).action).toBe('create')
+  expect(decide(p({ amount: 17000, merchant: 'NETFLIX.COM' }), raw, [{ ...rec, occurredAt: '2026-12-08T00:00:00Z' }]).action).toBe('create')
+})

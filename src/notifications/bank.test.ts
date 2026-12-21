@@ -86,3 +86,10 @@ describe('decideBank', () => {
     expect(decideBank(dep, [ex({ id: 'b1', bank: 'kb', type: 'expense', occurredAt: later(1) })]).action).toBe('create')
   })
 })
+
+test('a bank withdrawal matching an already-recorded fixed expense is the same money', () => {
+  const at = '2026-12-21T00:00:00.000Z'
+  const wd = { kind: 'withdrawal' as const, bank: 'nh' as const, amount: 150000, counterparty: '관리비', occurredAt: at, cardBill: false }
+  const rec: ExistingTx = { id: 'fx', cardIssuer: null, last4: null, amount: 150000, merchant: '관리비', occurredAt: '2026-12-20T00:00:00.000Z', approvalNo: null, installmentPlanId: null, recurring: true }
+  expect(decideBank(wd, [rec])).toEqual({ action: 'duplicate', txId: 'fx' })
+})

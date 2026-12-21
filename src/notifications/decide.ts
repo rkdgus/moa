@@ -18,6 +18,21 @@ export interface ExistingTx {
   /** 은행 알림으로 생긴 내역의 은행 */
   bank?: string | null
   type?: TxType
+  /** 고정지출로 자동 기록된 내역 */
+  recurring?: boolean
+}
+
+/** 고정지출은 정한 날 앞뒤 3일 안의 같은 금액 결제를 같은 돈으로 본다 (자동이체·정기결제 날짜가 조금씩 밀림) */
+export const RECURRING_WINDOW_MS = 3 * 24 * 3600 * 1000
+
+/** 이미 기록된 고정지출 중 이 결제와 같은 돈. cardIssuer 가 주어지면 그 카드사이거나 카드가 정해지지 않은 것만 */
+export function matchRecurring(recent: ExistingTx[], amount: number | null, atIso: string, cardIssuer: string | null): ExistingTx | undefined {
+  if (amount === null) return undefined
+  const at = Date.parse(atIso)
+  return recent.find((e) =>
+    e.recurring && !e.cancelled && e.amount === amount &&
+    Math.abs(Date.parse(e.occurredAt) - at) <= RECURRING_WINDOW_MS &&
+    (!e.cardIssuer || e.cardIssuer === cardIssuer))
 }
 
 export interface NewNotificationTx {
@@ -107,6 +122,10 @@ export function decide(parsed: ParseResult, raw: RawNotification, recent: Existi
       tx: base({ occurredAt: parsed.approvedAt, amount: parsed.amount, type: 'income', merchant: parsed.merchant || null, memo: `카드 취소 환불: ${parsed.merchant}`, approvalNo: parsed.approvalNo }),
     }
   }
+
+  // 이미 고정지출로 기록된 정기결제
+  const fixed = matchRecurring(recent, parsed.amount, parsed.approvedAt, parsed.issuer)
+  if (fixed) return { action: 'duplicate', txId: fixed.id }
 
   // 승인: 같은 결제가 다른 채널·기기로 이미 들어왔는지
   const dup = recent.find((e) => {

@@ -221,17 +221,17 @@ export const supabaseDeps: ProcessorDeps = {
   },
   async recentTxs(householdId, sinceIso) {
     const rows = check(await supabase.from('transactions')
-      .select('id, card_issuer, card_last4, amount, merchant, occurred_at, approval_no, installment_plan_id, cancelled_at, original_amount, bank, type')
-      .eq('household_id', householdId).eq('source', 'notification').gte('occurred_at', sinceIso)) as unknown as Array<{
+      .select('id, card_issuer, card_last4, amount, merchant, occurred_at, approval_no, installment_plan_id, cancelled_at, original_amount, bank, type, source')
+      .eq('household_id', householdId).in('source', ['notification', 'recurring']).gte('occurred_at', sinceIso)) as unknown as Array<{
         id: string; card_issuer: Issuer | null; card_last4: string | null; amount: number | null; merchant: string | null
         occurred_at: string; approval_no: string | null; installment_plan_id: string | null; cancelled_at: string | null; original_amount: number | null
-        bank: string | null; type: TxType
+        bank: string | null; type: TxType; source: string
       }>
     return (rows ?? []).map((r) => ({
       id: r.id, cardIssuer: r.card_issuer, last4: r.card_last4, amount: r.amount, merchant: r.merchant,
       occurredAt: r.occurred_at, approvalNo: r.approval_no, installmentPlanId: r.installment_plan_id,
       cancelled: r.cancelled_at !== null, originalAmount: r.original_amount === null ? null : Number(r.original_amount),
-      bank: r.bank, type: r.type,
+      bank: r.bank, type: r.type, recurring: r.source === 'recurring',
     }))
   },
   async planTotals(planIds) {
