@@ -162,46 +162,39 @@ export default function HomePage() {
         <Card className="mb-3">
           <SectionTitle>결제수단별</SectionTitle>
           <ul aria-label="결제수단별" className="space-y-3">
-            {payRows.map((r, i) => (
-              <li key={r.key}>
-                <div className="mb-1 flex justify-between gap-2 text-sm">
-                  <span className="truncate font-medium">{r.label}</span>
-                  <span className="whitespace-nowrap font-bold tabular-nums">{formatKRW(r.amount)}</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-cream">
-                  <div className="h-full rounded-full" style={{ width: `${Math.round(r.ratio * 100)}%`, background: BAR_COLORS[i % BAR_COLORS.length] }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {goals.length > 0 && (
-        <Card className="mb-3">
-          <SectionTitle>카드 실적</SectionTitle>
-          <ul aria-label="카드 실적" className="space-y-3">
-            {goals.map((g) => {
-              const done = g.remaining === 0
-              const pct = Math.min(100, Math.round(g.ratio * 100))
+            {payRows.map((r, i) => {
+              // 실적 목표가 있는 카드는 비율 막대 대신 실적 막대를 보여 준다
+              const g = goals.find((x) => r.key === `card:${x.cardId}`)
+              const pct = g ? Math.min(100, Math.round(g.ratio * 100)) : 0
+              const done = !!g && g.remaining === 0
               return (
-                <li key={g.cardId}>
-                  <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
-                    <span className="truncate font-medium">{g.label}</span>
-                    <span className={`whitespace-nowrap text-xs font-semibold ${done ? 'text-[#2F855A]' : 'text-muted'}`}>
-                      {done ? '달성 ✓' : `${formatKRW(g.remaining)} 남음`}
-                    </span>
+                <li key={r.key}>
+                  <div className="mb-1 flex justify-between gap-2 text-sm">
+                    <span className="truncate font-medium">{r.label}</span>
+                    <span className="whitespace-nowrap font-bold tabular-nums">{formatKRW(r.amount)}</span>
                   </div>
-                  <div role="progressbar" aria-label={`${g.label} 실적`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 overflow-hidden rounded-full bg-cream">
-                    <div className={`h-full rounded-full ${done ? 'bg-[#6CC195]' : 'bg-ring'}`} style={{ width: `${pct}%` }} />
-                  </div>
-                  <p className="mt-1 text-xs tabular-nums text-muted">{formatKRW(g.spent)} / {formatKRW(g.goal)}</p>
+                  {g ? (
+                    <>
+                      <div role="progressbar" aria-label={`${g.label} 실적`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 overflow-hidden rounded-full bg-cream">
+                        <div className={`h-full rounded-full ${done ? 'bg-[#6CC195]' : 'bg-ring'}`} style={{ width: `${pct}%` }} />
+                      </div>
+                      <p className="mt-1 flex justify-between gap-2 text-xs tabular-nums text-muted">
+                        <span>실적 {formatKRW(g.goal)} 중 {Math.round(g.ratio * 100)}%</span>
+                        <span className={`font-semibold ${done ? 'text-[#2F855A]' : ''}`}>{done ? '달성 ✓' : `${formatKRW(g.remaining)} 남음`}</span>
+                      </p>
+                    </>
+                  ) : (
+                    <div className="h-2 overflow-hidden rounded-full bg-cream">
+                      <div className="h-full rounded-full" style={{ width: `${Math.round(r.ratio * 100)}%`, background: BAR_COLORS[i % BAR_COLORS.length] }} />
+                    </div>
+                  )}
                 </li>
               )
             })}
           </ul>
         </Card>
       )}
+
 
       <Card>
         <SectionTitle action={<Link to={`/transactions?ym=${ym}`} className="text-sm font-semibold text-muted">전체 보기</Link>}>최근 내역</SectionTitle>

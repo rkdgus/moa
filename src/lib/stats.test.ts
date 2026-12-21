@@ -136,3 +136,13 @@ test('cardGoalProgress: spend toward each card’s monthly target', () => {
     { cardId: 'n1', label: '농협카드', spent: 120000, goal: 100000, ratio: 1.2, remaining: 0 },
   ])
 })
+
+test('payments from before a card was registered join that card when it is the only one of its issuer', () => {
+  const cards = [card({ id: 'l1', issuer: 'lotte' })]
+  const txs = [
+    tx({ amount: 100000, payment_method: 'card', card_id: 'l1', card_issuer: 'lotte' }),
+    tx({ amount: 40000, payment_method: 'card', card_id: null, card_issuer: 'lotte' }),
+    tx({ amount: 10000, payment_method: 'card', card_id: null, card_issuer: 'nh' }),
+  ]
+  expect(paymentMethodShare(txs, cards).map((r) => [r.key, r.amount])).toEqual([['card:l1', 140000], ['issuer:nh', 10000]])
+})

@@ -50,7 +50,9 @@ export function cardLabel(card: Card): string {
 
 /** 거래 하나의 결제수단 구분 키와 이름 */
 export function paymentKey(t: Transaction, byId: Map<string, Card>): { key: string; label: string } {
-  const card = t.card_id ? byId.get(t.card_id) : undefined
+  // 카드 등록 전에 들어온 내역(카드사만 있음)은 그 카드사 카드가 한 장뿐이면 그 카드로 본다
+  const only = !t.card_id && t.card_issuer ? [...byId.values()].filter((c) => c.issuer === t.card_issuer) : []
+  const card = t.card_id ? byId.get(t.card_id) : only.length === 1 ? only[0] : undefined
   if (card) return { key: `card:${card.id}`, label: cardLabel(card) }
   if (t.card_issuer) return { key: `issuer:${t.card_issuer}`, label: ISSUER_NAMES[t.card_issuer as Issuer] ?? t.card_issuer }
   if (t.payment_method === 'bank' && t.bank) return { key: `bank:${t.bank}`, label: BANK_NAMES[t.bank as Bank] ?? '계좌' }

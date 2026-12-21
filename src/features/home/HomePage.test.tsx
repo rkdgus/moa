@@ -110,14 +110,15 @@ test('tapping a recent transaction opens its detail sheet', async () => {
   expect(sheet).toHaveTextContent('11,900원')
 })
 
-test('card target progress shows how much is left this month', () => {
+test('card target progress is shown inside the payment method breakdown', () => {
   cardsState.goal = 300000
   try {
     st.txs = [tx({ amount: 120000, category_id: 'food', payment_method: 'card', card_id: 'card1', card_issuer: 'kb' })]
     renderWithApp(<HomePage />, '/?ym=2026-12')
-    const list = screen.getByRole('list', { name: '카드 실적' })
+    expect(screen.queryByRole('list', { name: '카드 실적' })).toBeNull()
+    const list = screen.getByRole('list', { name: '결제수단별' })
     expect(list).toHaveTextContent('국민카드 1234')
-    expect(list).toHaveTextContent('120,000원 / 300,000원')
+    expect(list).toHaveTextContent('실적 300,000원 중 40%')
     expect(list).toHaveTextContent('180,000원 남음')
     expect(screen.getByRole('progressbar', { name: '국민카드 1234 실적' })).toHaveAttribute('aria-valuenow', '40')
   } finally {
@@ -125,8 +126,9 @@ test('card target progress shows how much is left this month', () => {
   }
 })
 
-test('without any card target the section is not shown', () => {
+test('cards without a target show no target line', () => {
   st.txs = [tx({ amount: 120000, category_id: 'food', payment_method: 'card', card_id: 'card1', card_issuer: 'kb' })]
   renderWithApp(<HomePage />, '/?ym=2026-12')
-  expect(screen.queryByRole('list', { name: '카드 실적' })).toBeNull()
+  expect(screen.queryByRole('progressbar', { name: /실적/ })).toBeNull()
+  expect(screen.getByRole('list', { name: '결제수단별' })).not.toHaveTextContent('실적')
 })
