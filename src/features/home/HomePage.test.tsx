@@ -9,8 +9,9 @@ vi.mock('../../data/transactions', () => ({
   addTransaction: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(), confirmTransaction: vi.fn(),
 }))
 vi.mock('../../data/categories', () => ({ useCategories: () => ({ data: [cat('food', '식비'), cat('cafe', '카페'), cat('pay', '급여', 'income')] }) }))
+const cardsState = vi.hoisted(() => ({ goal: null as number | null }))
 vi.mock('../../data/cards', () => ({
-  useCards: () => ({ data: [{ id: 'card1', household_id: 'h1', owner_id: 'u-mom', issuer: 'kb', last4: '1234', nickname: null }] }),
+  useCards: () => ({ data: [{ id: 'card1', household_id: 'h1', owner_id: 'u-mom', issuer: 'kb', last4: '1234', nickname: null, monthly_goal: cardsState.goal }] }),
 }))
 vi.mock('../../data/budgets', () => ({
   useBudgets: () => ({
@@ -107,4 +108,25 @@ test('tapping a recent transaction opens its detail sheet', async () => {
   await userEvent.click(screen.getByRole('button', { name: /땅스부대찌개 외도점/ }))
   const sheet = screen.getByRole('dialog', { name: '내역 수정' })
   expect(sheet).toHaveTextContent('11,900원')
+})
+
+test('card target progress shows how much is left this month', () => {
+  cardsState.goal = 300000
+  try {
+    st.txs = [tx({ amount: 120000, category_id: 'food', payment_method: 'card', card_id: 'card1', card_issuer: 'kb' })]
+    renderWithApp(<HomePage />, '/?ym=2026-12')
+    const list = screen.getByRole('list', { name: '카드 실적' })
+    expect(list).toHaveTextContent('국민카드 1234')
+    expect(list).toHaveTextContent('120,000원 / 300,000원')
+    expect(list).toHaveTextContent('180,000원 남음')
+    expect(screen.getByRole('progressbar', { name: '국민카드 1234 실적' })).toHaveAttribute('aria-valuenow', '40')
+  } finally {
+    cardsState.goal = null
+  }
+})
+
+test('without any card target the section is not shown', () => {
+  st.txs = [tx({ amount: 120000, category_id: 'food', payment_method: 'card', card_id: 'card1', card_issuer: 'kb' })]
+  renderWithApp(<HomePage />, '/?ym=2026-12')
+  expect(screen.queryByRole('list', { name: '카드 실적' })).toBeNull()
 })

@@ -53,7 +53,7 @@ test('null amounts are skipped everywhere in stats', () => {
   expect(memberSpend(txs, members)).toEqual([{ userId: 'u-mom', name: '엄마', amount: 1000 }])
 })
 
-import { cardLabel, paymentMethodShare, paymentLabel } from './stats'
+import { cardGoalProgress, cardLabel, paymentMethodShare, paymentLabel } from './stats'
 import type { Card, Transaction } from './types'
 
 const card = (p: Partial<Card>): Card => ({ id: 'k1', household_id: 'h1', owner_id: null, issuer: 'kb', last4: null, nickname: null, ...p })
@@ -116,4 +116,23 @@ describe('paymentLabel', () => {
 test('bank account payments are labeled by bank', () => {
   expect(paymentLabel(tx({ amount: 35000, payment_method: 'bank', bank: 'nh' }), [])).toBe('NH농협은행')
   expect(paymentMethodShare([tx({ amount: 35000, payment_method: 'bank', bank: 'nh' })], [])).toEqual([{ key: 'bank:nh', label: 'NH농협은행', amount: 35000, ratio: 1 }])
+})
+
+test('cardGoalProgress: spend toward each card’s monthly target', () => {
+  const cards = [
+    card({ id: 'l1', issuer: 'lotte', monthly_goal: 300000 }),
+    card({ id: 'n1', issuer: 'nh', monthly_goal: 100000 }),
+    card({ id: 'k1', issuer: 'kb' }), // 목표 없음 → 빠진다
+  ]
+  const txs = [
+    tx({ amount: 100000, payment_method: 'card', card_id: 'l1', card_issuer: 'lotte' }),
+    tx({ amount: 40400, payment_method: 'card', card_id: null, card_issuer: 'lotte' }), // 카드 등록 전 내역: 그 카드사 카드가 하나뿐이면 그 카드
+    tx({ amount: 9999, payment_method: 'card', card_id: 'l1', card_issuer: 'lotte', cancelled_at: '2026-12-02T00:00:00Z' }),
+    tx({ amount: 120000, payment_method: 'card', card_id: 'n1', card_issuer: 'nh' }),
+    tx({ amount: 5000, type: 'income', payment_method: 'card', card_id: 'n1', card_issuer: 'nh' }),
+  ]
+  expect(cardGoalProgress(txs, cards)).toEqual([
+    { cardId: 'l1', label: '롯데카드', spent: 140400, goal: 300000, ratio: 0.468, remaining: 159600 },
+    { cardId: 'n1', label: '농협카드', spent: 120000, goal: 100000, ratio: 1.2, remaining: 0 },
+  ])
 })

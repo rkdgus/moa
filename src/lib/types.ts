@@ -37,6 +37,8 @@ export interface Card {
   issuer: 'samsung' | 'lotte' | 'kb' | 'nh' | 'shinhan' | 'hyundai' | 'woori' | 'hana' | 'bc'
   last4: string | null
   nickname: string | null
+  /** 한 달 실적 목표 (원). 없으면 실적을 따지지 않는 카드 */
+  monthly_goal?: number | null
 }
 
 export interface Category {

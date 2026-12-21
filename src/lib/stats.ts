@@ -79,3 +79,29 @@ export function paymentMethodShare(txs: Transaction[], cards: Card[]): Array<{ k
   }
   return [...map.values()].sort((a, b) => b.amount - a.amount).map((r) => ({ ...r, ratio: total ? r.amount / total : 0 }))
 }
+
+export interface CardGoal { cardId: string; label: string; spent: number; goal: number; ratio: number; remaining: number }
+
+/**
+ * 실적 목표가 있는 카드마다 이번 달 쓴 돈 (취소 제외, 확인 전 결제 포함).
+ * 카드 등록 전에 들어온 내역(카드사만 있음)은 그 카드사 카드가 한 장뿐일 때 그 카드로 센다.
+ */
+export function cardGoalProgress(txs: Transaction[], cards: Card[]): CardGoal[] {
+  const onlyCardOf = (issuer: string) => {
+    const same = cards.filter((c) => c.issuer === issuer)
+    return same.length === 1 ? same[0].id : null
+  }
+  const spent = new Map<string, number>()
+  for (const t of txs) {
+    if (t.type !== 'expense' || t.amount === null || t.cancelled_at) continue
+    const id = t.card_id ?? (t.card_issuer ? onlyCardOf(t.card_issuer) : null)
+    if (id) spent.set(id, (spent.get(id) ?? 0) + t.amount)
+  }
+  return cards
+    .filter((c) => (c.monthly_goal ?? 0) > 0)
+    .map((c) => {
+      const goal = c.monthly_goal!
+      const s = spent.get(c.id) ?? 0
+      return { cardId: c.id, label: cardLabel(c), spent: s, goal, ratio: Math.round((s / goal) * 1000) / 1000, remaining: Math.max(0, goal - s) }
+    })
+}

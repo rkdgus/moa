@@ -8,7 +8,7 @@ import { useCards } from '../../data/cards'
 import { useHousehold } from '../../app/HouseholdContext'
 import { useMonthParam } from '../../app/useMonthParam'
 import { summarizeBudgets } from '../../lib/budget'
-import { paymentMethodShare, paymentLabel } from '../../lib/stats'
+import { cardGoalProgress, paymentMethodShare, paymentLabel } from '../../lib/stats'
 import { formatKRW } from '../../lib/money'
 import MonthPicker from '../../components/MonthPicker'
 import ProgressBar from '../../components/ProgressBar'
@@ -84,6 +84,7 @@ export default function HomePage() {
   const catById = new Map(categories.map((c) => [c.id, c]))
 
   const share = paymentMethodShare(txs, cards)
+  const goals = cardGoalProgress(txs, cards)
   const payRows = share.length > 5
     ? [...share.slice(0, 4), share.slice(4).reduce((a, r) => ({ ...a, amount: a.amount + r.amount, ratio: a.ratio + r.ratio }), { key: 'etc', label: '기타', amount: 0, ratio: 0 })]
     : share
@@ -172,6 +173,32 @@ export default function HomePage() {
                 </div>
               </li>
             ))}
+          </ul>
+        </Card>
+      )}
+
+      {goals.length > 0 && (
+        <Card className="mb-3">
+          <SectionTitle>카드 실적</SectionTitle>
+          <ul aria-label="카드 실적" className="space-y-3">
+            {goals.map((g) => {
+              const done = g.remaining === 0
+              const pct = Math.min(100, Math.round(g.ratio * 100))
+              return (
+                <li key={g.cardId}>
+                  <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
+                    <span className="truncate font-medium">{g.label}</span>
+                    <span className={`whitespace-nowrap text-xs font-semibold ${done ? 'text-[#2F855A]' : 'text-muted'}`}>
+                      {done ? '달성 ✓' : `${formatKRW(g.remaining)} 남음`}
+                    </span>
+                  </div>
+                  <div role="progressbar" aria-label={`${g.label} 실적`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 overflow-hidden rounded-full bg-cream">
+                    <div className={`h-full rounded-full ${done ? 'bg-[#6CC195]' : 'bg-ring'}`} style={{ width: `${pct}%` }} />
+                  </div>
+                  <p className="mt-1 text-xs tabular-nums text-muted">{formatKRW(g.spent)} / {formatKRW(g.goal)}</p>
+                </li>
+              )
+            })}
           </ul>
         </Card>
       )}
