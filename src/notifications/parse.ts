@@ -76,6 +76,8 @@ const KST_MS = 9 * 3600 * 1000
 // ("이용대금", "이용내역", "이용해" 같은 말은 해당하지 않는다)
 const PAYMENT_WORD = /승인|취소|[가-힣]+이용(?![가-힣])/
 const NOT_PAYMENT = /거절|실패|예정|결제일|명세|청구|감사합니다/
+/** 결제 알림 끝에 붙는 포인트 안내 (예: "NH포인트 83점 적립 예정"). '예정'이 결제 예정 안내로 오해되지 않게 먼저 뺀다 */
+const POINT_NOTE = /[A-Za-z가-힣]*포인트\s*[\d,]+\s*(점|P|원)?\s*(적립|사용|차감)?\s*(예정)?/gi
 // 금액처럼 보이지만 결제 금액이 아닌 줄 (누적, 한도, 잔액)
 const TOTALS = /(총\s*)?누적[^\d\n]*[\d,]+\s*원|(잔여|사용\s*가능|가용)?\s*한도[^\d\n]*[\d,]+\s*원|잔(여|액)[^\d\n]*[\d,]+\s*원/g
 const FOREIGN = /(USD|US\$|EUR|JPY|CNY|GBP|\$)\s*([\d,]+(?:\.\d+)?)/i
@@ -127,13 +129,15 @@ function merchantBeforeAmount(text: string): string {
 }
 
 export function parseNotification(n: RawNotification): ParseResult {
-  const text = n.body.replace(/\[Web발신\]/g, '').trim()
+  const text = n.body.replace(/\[Web발신\]/g, '').replace(POINT_NOTE, '').trim()
   const isKakao = n.packageName === KAKAO_PACKAGE
   // 카카오톡은 보낸 사람(제목)이 카드사일 때만 카드 알림으로 본다
   const issuer = isKakao ? detectIssuer(n.title) : CARD_APP_PACKAGES[n.packageName] ?? detectIssuer(`${n.title}\n${text}`)
 
   if (!issuer) return { kind: 'ignored', reason: '카드사 알림이 아님' }
-  if (!PAYMENT_WORD.test(text) || NOT_PAYMENT.test(text)) return { kind: 'ignored', reason: '결제 알림이 아님' }
+  // 카드사 앱은 제목에만 "카드이용"이라고 쓰기도 한다 (카톡은 제목이 보낸 사람이라 본문만 본다)
+  const wordsIn = isKakao ? text : `${n.title}\n${text}`
+  if (!PAYMENT_WORD.test(wordsIn) || NOT_PAYMENT.test(text)) return { kind: 'ignored', reason: '결제 알림이 아님' }
 
   const kind: ParsedPayment['kind'] = /취소/.test(text) ? 'cancel' : 'approval'
   const stripped = text.replace(TOTALS, '')
@@ -170,7 +174,9 @@ export function parseNotification(n: RawNotification): ParseResult {
     candidate = last ? stripped.slice(last.index! + last[0].length) : ''
   }
   // 가맹점: 카드사 앱 제목 → 날짜 뒤 글자 → 금액 앞 줄 순으로 찾는다 (카톡 제목은 보낸 카드사라 쓰지 않음)
-  const merchant = (!isKakao && merchantFromTitle(n.title)) || cleanMerchant(candidate.replace(NOISE, ' ')) || merchantBeforeAmount(stripped)
+  // 글자 없이 기호·가린 카드번호만 남은 것(예: "· 2*0*")은 가맹점이 아니다
+  const afterAmount = cleanMerchant(candidate.replace(NOISE, ' '))
+  const merchant = (!isKakao && merchantFromTitle(n.title)) || (/[가-힣A-Za-z]/.test(afterAmount) ? afterAmount : '') || merchantBeforeAmount(stripped)
 
   return {
     kind, issuer, amount: amount && amount > 0 ? amount : null, currency, originalAmount,

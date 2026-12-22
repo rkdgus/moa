@@ -159,3 +159,13 @@ test('"이용" words that are not a payment stay ignored', () => {
   expect(k('삼성카드 이용대금 안내\n12월 이용금액 223,000원')).toMatchObject({ kind: 'ignored' })
   expect(k('삼성카드 이용내역조회 서비스를 이용해 보세요')).toMatchObject({ kind: 'ignored' })
 })
+
+test('NH card app: a point-earning line ("적립 예정") does not make a payment look like a notice', () => {
+  const body = '강김밥집\n11,800원\n일시불 · 2*0*\nNH포인트 83점 적립 예정'
+  // 앱 알림 제목이 "카드이용"이고 본문엔 승인이란 말이 없다
+  expect(parseNotification(raw({ packageName: 'nh.smart.nhallonepay', title: '카드이용', body }))).toMatchObject({ kind: 'approval', issuer: 'nh', amount: 11800, merchant: '강김밥집' })
+  expect(parseNotification(raw({ packageName: 'nh.smart.card', title: 'NH농협카드', body: 'NH카드2*0*승인 홍*동 11,800원 일시불 12/22 17:18 강김밥집 NH포인트 83점 적립예정' })))
+    .toMatchObject({ kind: 'approval', amount: 11800 })
+  // 진짜 예정·청구 안내는 여전히 버린다
+  expect(parseNotification(raw({ packageName: 'nh.smart.card', title: 'NH농협카드', body: '12/25 결제예정금액 320,000원 이용해 주셔서 감사합니다' })).kind).toBe('ignored')
+})
