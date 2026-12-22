@@ -52,3 +52,34 @@ test('row without amount shows 금액 입력 필요', () => {
   renderWithApp(<TransactionListPage />, '/transactions?ym=2026-12')
   expect(screen.getByText('금액 입력 필요')).toBeInTheDocument()
 })
+
+describe('calendar view', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-22T06:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  test('shows each day spending, no-spend days, and the chosen day entries', async () => {
+    renderWithApp(<TransactionListPage />, '/transactions?ym=2026-12')
+    await userEvent.click(screen.getByRole('tab', { name: '달력' }))
+    expect(screen.getByText('쓴 돈').parentElement).toHaveTextContent('12,500원')
+    expect(screen.getByText('무지출한 날').parentElement).toHaveTextContent('21일')
+    expect(screen.getByRole('button', { name: '12월 10일 지출 12,500원' })).toHaveTextContent('1.3만')
+    expect(screen.getByRole('button', { name: '12월 9일 무지출' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /12월 23일/ })).toBeNull()
+    // 오늘이 먼저 골라져 있다
+    expect(screen.getByRole('heading', { name: /12월 22일/ })).toBeInTheDocument()
+    expect(screen.getByText('이날은 쓴 돈이 없어요')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '12월 10일 지출 12,500원' }))
+    expect(screen.getByRole('heading', { name: /12월 10일/ })).toBeInTheDocument()
+    expect(screen.getByText('점심')).toBeInTheDocument()
+    expect(screen.getByText('스타벅스')).toBeInTheDocument()
+  })
+
+  test('the calendar choice stays in the address so back keeps it', () => {
+    renderWithApp(<TransactionListPage />, '/transactions?ym=2026-12&view=calendar')
+    expect(screen.getByRole('tab', { name: '달력' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: '12월 1일 수입 3,000,000원' })).toBeInTheDocument()
+  })
+})

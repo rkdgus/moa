@@ -14,6 +14,7 @@ import MonthPicker from '../../components/MonthPicker'
 import { Card, Page } from '../../components/ui'
 import TransactionRow from './TransactionRow'
 import AddTransactionSheet from './AddTransactionSheet'
+import CalendarView from './CalendarView'
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -34,25 +35,40 @@ export default function TransactionListPage() {
   const [editing, setEditing] = useState<Transaction | null>(null)
   const statusFilter = params.get('status') === 'pending' ? 'pending' : ''
 
-  const groups = useMemo(() => {
-    const filtered = txs.filter(
+  const calendar = params.get('view') === 'calendar'
+
+  const filtered = useMemo(() => txs.filter(
       (t) =>
         (!categoryFilter || (categoryFilter === 'none' ? t.category_id === null : t.category_id === categoryFilter)) &&
         (!memberFilter || t.author_id === memberFilter) &&
         (!statusFilter || t.status === statusFilter),
-    )
+  ), [txs, categoryFilter, memberFilter, statusFilter])
+
+  const groups = useMemo(() => {
     const map = new Map<string, Transaction[]>()
     for (const t of filtered) {
       const day = toKstDate(t.occurred_at)
       map.set(day, [...(map.get(day) ?? []), t])
     }
     return [...map.entries()].sort(([a], [b]) => b.localeCompare(a))
-  }, [txs, categoryFilter, memberFilter, statusFilter])
+  }, [filtered])
 
   const catById = new Map(categories.map((c) => [c.id, c]))
 
   return (
     <Page title="내역" action={<MonthPicker value={ym} onChange={setYm} />}>
+      <div role="tablist" aria-label="보기" className="mb-3 grid grid-cols-2 rounded-full bg-white p-1 text-sm font-semibold">
+        {(['목록', '달력'] as const).map((label) => {
+          const on = (label === '달력') === calendar
+          return (
+            <button key={label} type="button" role="tab" aria-selected={on}
+              className={`rounded-full py-2 ${on ? 'bg-ink text-cream' : 'text-muted'}`}
+              onClick={() => setParams((p) => { if (label === '달력') p.set('view', 'calendar'); else p.delete('view'); return p }, { replace: true })}>
+              {label}
+            </button>
+          )
+        })}
+      </div>
       <div className="mb-3 flex flex-wrap gap-2 text-sm">
         <select aria-label="카테고리" className="rounded-full bg-white px-3 py-2 font-medium" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
           <option value="">전체 카테고리</option>
@@ -74,9 +90,13 @@ export default function TransactionListPage() {
       </div>
 
       {isLoading && <LoadingBar />}
-      {!isLoading && groups.length === 0 && <p className="py-10 text-center text-muted">내역이 없어요</p>}
+      {!isLoading && calendar && (
+        <CalendarView ym={ym} txs={filtered} catById={catById} members={members}
+          payLabel={(t) => (t.type === 'expense' ? paymentLabel(t, cards) : null)} onEdit={setEditing} />
+      )}
+      {!isLoading && !calendar && groups.length === 0 && <p className="py-10 text-center text-muted">내역이 없어요</p>}
 
-      {groups.map(([day, items]) => {
+      {!calendar && groups.map(([day, items]) => {
         const net = items.reduce((s, t) => (t.amount === null ? s : s + (t.type === 'expense' ? -t.amount : t.amount)), 0)
         return (
           <Card key={day} className="mb-3 py-3">
