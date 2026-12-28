@@ -86,3 +86,12 @@ describe('decideBank', () => {
     expect(decideBank(dep, [ex({ id: 'b1', bank: 'kb', type: 'expense', occurredAt: later(1) })]).action).toBe('create')
   })
 })
+
+test('loan repayment and other "coming up" notices are not money moving yet', () => {
+  const b = (title: string, body: string) => parseBankNotification(raw({ packageName: 'com.kbstar.kbbank', title, body }))
+  expect(b('KB국민은행', '[KB국민은행] 대출 원리금 납입 예정 안내\n12/31 원리금 523,400원이 출금될 예정입니다. 출금계좌 잔액을 확인해 주세요.')).toMatchObject({ kind: 'ignored' })
+  expect(b('KB국민은행', '12/30 자동이체 출금예정 150,000원 (관리비)')).toMatchObject({ kind: 'ignored' })
+  expect(b('KB국민은행', '대출이자 연체 안내 미납금액 32,000원')).toMatchObject({ kind: 'ignored' })
+  // 실제로 빠져나간 원리금은 그대로 기록한다
+  expect(b('KB국민은행', '[KB]12/31 09:00 123-***-456 출금 523,400 대출원리금 잔액1,000,000')).toMatchObject({ kind: 'withdrawal', amount: 523400 })
+})

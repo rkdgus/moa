@@ -49,6 +49,8 @@ const FLOW_WORDS = /자동\s*이체|입금|출금|이체|지급|입출금\s*알�
 const NUMBERS = /\d{1,2}\/\d{1,2}(\s+\d{1,2}:\d{2})?|\d{1,2}:\d{2}|[\d*]+(-[\d*]+)+|\d*\*+\d*|[\d,]+\s*원|\d{1,3}(,\d{3})+/g
 // 카드값 자동이체: 카드 결제로 이미 잡힌 돈이라 따로 표시한다
 const CARD_BILL = /카드/
+/** 아직 돈이 움직이지 않은 안내 (대출 원리금 납입 예정, 자동이체 출금 예정, 연체·미납 안내 등) */
+const NOT_YET = /예정|예약|연체|미납|잔액\s*부족|납부\s*기한|납입\s*일/
 
 function bankOf(n: RawNotification): Bank | null {
   const byApp = BANK_APP_PACKAGES[n.packageName]
@@ -93,6 +95,7 @@ export function parseBankNotification(n: RawNotification): BankParse | null {
   const bank = bankOf(n)
   if (!bank) return null
   const text = `${n.title}\n${n.body}`.replace(/\[Web발신\]/g, '').replace(/입출금/g, '')
+  if (NOT_YET.test(text)) return { kind: 'ignored', bank, reason: '예정·안내 알림' }
   const kind = kindOf(text)
   if (!kind) return { kind: 'ignored', bank, reason: '입출금 알림이 아님' }
   const stripped = text.replace(BALANCE, ' ')
