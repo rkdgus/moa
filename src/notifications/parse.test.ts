@@ -170,9 +170,11 @@ test('NH card app: a point-earning line ("적립 예정") does not make a paymen
   expect(parseNotification(raw({ packageName: 'nh.smart.card', title: 'NH농협카드', body: '12/25 결제예정금액 320,000원 이용해 주셔서 감사합니다' })).kind).toBe('ignored')
 })
 
-test('Coupang payments and their cancels are not recorded', () => {
-  const k = (body: string) => parseNotification(raw({ packageName: 'com.kakao.talk', title: '삼성카드', body, postedAt: '2026-12-18T09:25:10Z' }))
-  expect(k('삼성카드 유*영님 전자상거래이용\n12/18 18:25 쿠팡 13,900원')).toMatchObject({ kind: 'ignored', reason: '쿠팡 결제 제외' })
-  expect(parseNotification(raw({ packageName: 'kr.co.samsungcard.mpocket', body: '삼성카드(5678)취소 홍*동\n13,900원 일시불\n12/18 19:00 쿠팡(주)' }))).toMatchObject({ kind: 'ignored' })
-  expect(k('삼성카드 유*영님 전자상거래이용\n12/18 18:25 GS25 3,000원')).toMatchObject({ kind: 'approval' })
+test('a foreign payment uses the KRW amount written anywhere in the notice', () => {
+  const k = (body: string) => parseNotification(raw({ packageName: 'com.shcard.smartpay', body }))
+  expect(k('신한카드(1234)해외승인 홍*동 18,839원 USD 12.99 12/15 09:00 NETFLIX')).toMatchObject({ amount: 18839, currency: 'USD', originalAmount: 12.99 })
+  expect(k('신한카드(1234)승인 홍*동\nUSD 12.99\n원화 18,839원\n12/15 09:00 NETFLIX')).toMatchObject({ amount: 18839, currency: 'USD' })
+  expect(k('신한카드(1234)승인 USD 12.99 (원화환산 18,839원) 12/15 09:00 NETFLIX')).toMatchObject({ amount: 18839 })
+  // 누적·한도·잔액 금액은 결제 금액이 아니다
+  expect(k('신한카드(1234)승인 USD 12.99 12/15 09:00 NETFLIX 누적 345,000원')).toMatchObject({ amount: null, originalAmount: 12.99 })
 })

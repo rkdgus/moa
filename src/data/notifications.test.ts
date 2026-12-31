@@ -172,3 +172,10 @@ test('foreign payments recorded earlier without an amount are filled in', async 
   expect(await processNotifications('h1', deps)).toEqual({ processed: 1 })
   expect(priced).toEqual([{ id: 't9', amount: 10920, memo: 'JPY 1200 · 환율 9.10원 적용' }])
 })
+
+test('a foreign payment with KRW in the notice keeps that amount and does not ask for a rate', async () => {
+  const { deps, txs, rateAsks } = memDeps([row('r1', { body: 'KB국민카드1234승인\n홍*동님\nUSD 12.99\n원화 18,900원\n12/15 14:30\nNETFLIX.COM' })], { rate: 1450.25 })
+  await processNotifications('h1', deps)
+  expect(rateAsks).toEqual([])
+  expect(txs[0]).toMatchObject({ amount: 18900, original_currency: 'USD', original_amount: 12.99, memo: 'USD 12.99 · 알림의 원화 금액' })
+})

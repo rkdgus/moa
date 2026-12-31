@@ -135,14 +135,15 @@ export function decide(parsed: ParseResult, raw: RawNotification, recent: Existi
     }
   }
 
-  const foreign = parsed.amount === null
+  const foreign = parsed.currency !== 'KRW' && parsed.originalAmount !== null
   return {
     action: 'create',
     tx: base({
       occurredAt: parsed.approvedAt,
       amount: parsed.amount,
       merchant: parsed.merchant || null,
-      memo: foreign ? `${parsed.currency} ${parsed.originalAmount}` : null,
+      // 원화가 알림에 있었으면 그렇다고 남기고, 없으면 원래 금액만 (환율은 처리할 때 채운다)
+      memo: foreign ? `${parsed.currency} ${parsed.originalAmount}${parsed.amount !== null ? ' · 알림의 원화 금액' : ''}` : null,
       approvalNo: parsed.approvalNo,
       originalCurrency: foreign ? parsed.currency : null,
       originalAmount: foreign ? parsed.originalAmount : null,

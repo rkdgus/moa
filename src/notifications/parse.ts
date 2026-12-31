@@ -75,7 +75,6 @@ const KST_MS = 9 * 3600 * 1000
 // 결제 알림 표시: '승인'·'취소', 또는 삼성카드 알림톡의 "전자상거래이용"·"일반이용"처럼 '…이용'으로 끝나는 낱말
 // ("이용대금", "이용내역", "이용해" 같은 말은 해당하지 않는다)
 const PAYMENT_WORD = /승인|취소|[가-힣]+이용(?![가-힣])/
-const EXCLUDED_MERCHANT = /쿠팡/
 const NOT_PAYMENT = /거절|실패|예정|결제일|명세|청구|감사합니다/
 /** 결제 알림 끝에 붙는 포인트 안내 (예: "NH포인트 83점 적립 예정"). '예정'이 결제 예정 안내로 오해되지 않게 먼저 뺀다 */
 const POINT_NOTE = /[A-Za-z가-힣]*포인트\s*[\d,]+\s*(점|P|원)?\s*(적립|사용|차감)?\s*(예정)?/gi
@@ -151,8 +150,12 @@ export function parseNotification(n: RawNotification): ParseResult {
     currency = foreign[1] === '$' || /US\$/i.test(foreign[1]) ? 'USD' : foreign[1].toUpperCase()
     originalAmount = Number(foreign[2].replace(/,/g, ''))
     // 외화 결제는 바로 옆 괄호 안의 원화만 결제 금액으로 본다
+    // 원화가 같이 적혀 있으면 그 금액을 쓴다: 바로 옆 괄호 → 알림 어디든 (누적·한도·잔액은 위에서 지웠다)
     const near = /^\s*\(\s*([\d,]+)\s*원\s*\)/.exec(stripped.slice(foreign.index + foreign[0].length))
-    amount = near ? Number(near[1].replace(/,/g, '')) : null
+    // 소수점 뒤 숫자("12.99"의 99)나 다음 줄 "원화"의 '원'을 금액으로 잡지 않는다
+    const anywhere = /(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)[ \t]*원(?!화)/.exec(stripped)
+    const krw = near?.[1] ?? anywhere?.[1]
+    amount = krw ? Number(krw.replace(/,/g, '')) : null
   } else {
     const krw = /([\d,]+)\s*원/.exec(stripped)
     amount = krw ? Number(krw[1].replace(/,/g, '')) : null
@@ -178,9 +181,6 @@ export function parseNotification(n: RawNotification): ParseResult {
   // 글자 없이 기호·가린 카드번호만 남은 것(예: "· 2*0*")은 가맹점이 아니다
   const afterAmount = cleanMerchant(candidate.replace(NOISE, ' '))
   const merchant = (!isKakao && merchantFromTitle(n.title)) || (/[가-힣A-Za-z]/.test(afterAmount) ? afterAmount : '') || merchantBeforeAmount(stripped)
-
-  // 쿠팡 결제는 기록하지 않는다 (사용자 요청). 취소도 같이 빼야 환불 내역이 생기지 않는다
-  if (EXCLUDED_MERCHANT.test(merchant)) return { kind: 'ignored', reason: '쿠팡 결제 제외' }
 
   return {
     kind, issuer, amount: amount && amount > 0 ? amount : null, currency, originalAmount,
