@@ -94,6 +94,8 @@ function counterpartyOf(text: string): string {
 export function parseBankNotification(n: RawNotification): BankParse | null {
   const bank = bankOf(n)
   if (!bank) return null
+  // 카카오뱅크는 앱·카톡 알림 모두 기록하지 않는다 (사용자 요청)
+  if (bank === 'kakaobank') return { kind: 'ignored', bank, reason: '카카오뱅크 제외' }
   const text = `${n.title}\n${n.body}`.replace(/\[Web발신\]/g, '').replace(/입출금/g, '')
   if (NOT_YET.test(text)) return { kind: 'ignored', bank, reason: '예정·안내 알림' }
   const kind = kindOf(text)

@@ -1,7 +1,9 @@
 import { processNotifications, type ProcessorDeps, type RawRow, type TxInsert } from './notifications'
 import type { Card } from '../lib/types'
 
-function memDeps(raws: RawRow[], opts: { cards?: Card[]; rules?: Record<string, string> } = {}) {
+function memDeps(raws: RawRow[], opts: { cards?: Card[]; rules?: Record<string, string>; rate?: number | null; unpriced?: Array<{ id: string; original_currency: string; original_amount: number; occurred_at: string }> } = {}) {
+  const priced: Array<{ id: string; amount: number; memo: string }> = []
+  const rateAsks: string[] = []
   const txs: Array<TxInsert & { id: string }> = []
   const plans: Array<{ id: string; total_amount: number }> = []
   const marks: Record<string, { status: string; transactionId: string | null; parseError: string | null }> = {}
@@ -17,8 +19,11 @@ function memDeps(raws: RawRow[], opts: { cards?: Card[]; rules?: Record<string, 
     cancelTxs: async () => {},
     cancelPlan: async () => {},
     markRaw: async (id, m) => { marks[id] = { status: m.status, transactionId: m.transactionId ?? null, parseError: m.parseError ?? null } },
+    krwRate: async (cur, ymd) => { rateAsks.push(`${cur}|${ymd}`); return opts.rate === undefined ? null : opts.rate },
+    unpricedForeign: async () => opts.unpriced ?? [],
+    setPrice: async (id, amount, memo) => { priced.push({ id, amount, memo }) },
   }
-  return { deps, txs, marks }
+  return { deps, txs, marks, priced, rateAsks }
 }
 
 const row = (id: string, p: Partial<RawRow>): RawRow => ({
@@ -145,4 +150,25 @@ describe('bank notifications', () => {
     expect(txs[0]).toMatchObject({ amount: null, status: 'pending', payment_method: 'bank', bank: 'kb' })
     expect(marks.r1).toMatchObject({ status: 'failed', parseError: '금액을 찾지 못함' })
   })
+})
+
+const USD = 'KB국민카드1234승인\n홍*동님\nUSD 12.99\n12/15 14:30\nNETFLIX.COM'
+
+test('a foreign payment gets a KRW amount from that day\'s exchange rate', async () => {
+  const { deps, txs, rateAsks } = memDeps([row('r1', { body: USD })], { rate: 1450.25 })
+  await processNotifications('h1', deps)
+  expect(rateAsks).toEqual(['USD|2026-12-15'])
+  expect(txs[0]).toMatchObject({ amount: 18839, original_currency: 'USD', original_amount: 12.99, status: 'pending', memo: 'USD 12.99 · 환율 1,450.25원 적용' })
+})
+
+test('if no exchange rate can be found, the amount stays empty to fill in by hand', async () => {
+  const { deps, txs } = memDeps([row('r1', { body: USD })], { rate: null })
+  await processNotifications('h1', deps)
+  expect(txs[0]).toMatchObject({ amount: null, original_currency: 'USD', memo: 'USD 12.99' })
+})
+
+test('foreign payments recorded earlier without an amount are filled in', async () => {
+  const { deps, priced } = memDeps([], { rate: 9.1, unpriced: [{ id: 't9', original_currency: 'JPY', original_amount: 1200, occurred_at: '2026-12-10T03:00:00Z' }] })
+  expect(await processNotifications('h1', deps)).toEqual({ processed: 1 })
+  expect(priced).toEqual([{ id: 't9', amount: 10920, memo: 'JPY 1200 · 환율 9.10원 적용' }])
 })

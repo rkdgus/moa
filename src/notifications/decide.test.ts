@@ -102,3 +102,8 @@ test('foreign cancel matches original amount', () => {
   const recent = [ex({ id: 'a', amount: null, originalAmount: 9.99, merchant: 'NETFLIX' }), ex({ id: 'b', amount: null, originalAmount: 15.99, merchant: 'NETFLIX' })]
   expect(decide(p({ kind: 'cancel', amount: null, currency: 'USD', originalAmount: 15.99, merchant: 'NETFLIX' }), raw, recent)).toEqual({ action: 'cancel', txIds: ['b'], planId: null })
 })
+
+test('a foreign cancel still finds the payment after it was priced in KRW', () => {
+  const recent = [ex({ id: 'b', amount: 23190, originalAmount: 15.99, merchant: 'NETFLIX' })]
+  expect(decide(p({ kind: 'cancel', amount: null, currency: 'USD', originalAmount: 15.99, merchant: 'NETFLIX' }), raw, recent)).toEqual({ action: 'cancel', txIds: ['b'], planId: null })
+})

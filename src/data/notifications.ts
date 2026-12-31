@@ -4,6 +4,8 @@ import { parseNotification, type Issuer, type RawNotification } from '../notific
 import { decide, type ExistingTx, type NewNotificationTx } from '../notifications/decide'
 import { normalizeMerchant } from '../notifications/merchant'
 import { decideBank, parseBankNotification, type Bank } from '../notifications/bank'
+import { fetchKrwRate, fxMemo } from '../lib/fx'
+import { toKstDate } from '../lib/month'
 
 export type RawRow = RawNotification
 
@@ -61,6 +63,33 @@ export interface ProcessorDeps {
   /** 할부 계획과 모든 회차에 취소 표시 */
   cancelPlan(planId: string, nowIso: string): Promise<void>
   markRaw(id: string, mark: RawMark): Promise<void>
+  /** 외화 1단위의 원화 환율 (그 날짜 "2026-12-15"), 모르면 null */
+  krwRate(currency: string, ymd: string): Promise<number | null>
+  /** 금액 없이 기록된 외화 결제 (예전에 환율 없이 들어온 것) */
+  unpricedForeign(householdId: string): Promise<Array<{ id: string; original_currency: string; original_amount: number; occurred_at: string }>>
+  setPrice(id: string, amount: number, memo: string): Promise<void>
+}
+
+/** 외화 결제에 그날 환율로 원화 금액을 채운다. 환율을 못 구하면 그대로 둔다 */
+async function priceForeign(r: TxInsert, deps: ProcessorDeps): Promise<TxInsert> {
+  if (r.amount !== null || !r.original_currency || r.original_amount === null) return r
+  const rate = await deps.krwRate(r.original_currency, toKstDate(r.occurred_at)).catch(() => null)
+  if (!rate) return r
+  const amount = Math.round(r.original_amount * rate)
+  return amount > 0 ? { ...r, amount, memo: fxMemo(r.original_currency, r.original_amount, rate) } : r
+}
+
+/** 예전에 금액 없이 들어온 외화 결제를 채운다. 채운 개수 */
+async function backfillForeign(householdId: string, deps: ProcessorDeps): Promise<number> {
+  let n = 0
+  for (const t of await deps.unpricedForeign(householdId)) {
+    const rate = await deps.krwRate(t.original_currency, toKstDate(t.occurred_at)).catch(() => null)
+    const amount = rate ? Math.round(Number(t.original_amount) * rate) : 0
+    if (!rate || amount <= 0) continue
+    await deps.setPrice(t.id, amount, fxMemo(t.original_currency, Number(t.original_amount), rate))
+    n++
+  }
+  return n
 }
 
 const LOOKBACK_MS = 61 * 24 * 3600 * 1000
@@ -77,8 +106,9 @@ function findCard(cards: Card[], issuer: Issuer, last4: string | null): Card | n
 }
 
 export async function processNotifications(householdId: string, deps: ProcessorDeps = supabaseDeps): Promise<{ processed: number }> {
+  const filled = await backfillForeign(householdId, deps).catch(() => 0)
   const raws = await deps.claim(householdId)
-  if (raws.length === 0) return { processed: 0 }
+  if (raws.length === 0) return { processed: filled }
 
   const now = new Date().toISOString()
   const recent = await deps.recentTxs(householdId, new Date(Date.now() - LOOKBACK_MS).toISOString())
@@ -169,7 +199,7 @@ export async function processNotifications(householdId: string, deps: ProcessorD
         case 'create':
         case 'createRefund':
         case 'unparsed': {
-          const r = toRow(d.tx, raw.id, null)
+          const r = await priceForeign(toRow(d.tx, raw.id, null), deps)
           const [id] = await deps.insertTxs([r])
           remember(id, r)
           await deps.markRaw(raw.id, d.action === 'unparsed'
@@ -204,7 +234,7 @@ export async function processNotifications(householdId: string, deps: ProcessorD
       await deps.markRaw(raw.id, { status: 'new' }).catch(() => {})
     }
   }
-  return { processed: raws.length }
+  return { processed: raws.length + filled }
 }
 
 function check<T>(r: { data: T; error: { message: string } | null }): T {
@@ -213,6 +243,17 @@ function check<T>(r: { data: T; error: { message: string } | null }): T {
 }
 
 export const supabaseDeps: ProcessorDeps = {
+  krwRate: (currency, ymd) => fetchKrwRate(currency, ymd),
+  async unpricedForeign(householdId) {
+    const rows = check(await supabase.from('transactions').select('id, original_currency, original_amount, occurred_at')
+      .eq('household_id', householdId).is('amount', null).is('cancelled_at', null)
+      .not('original_currency', 'is', null).not('original_amount', 'is', null).limit(50)) as Array<{ id: string; original_currency: string; original_amount: number; occurred_at: string }>
+    return rows.map((r) => ({ ...r, original_amount: Number(r.original_amount) }))
+  },
+  async setPrice(id, amount, memo) {
+    // 그새 사람이 금액을 넣었으면 덮어쓰지 않는다
+    check(await supabase.from('transactions').update({ amount, memo }).eq('id', id).is('amount', null))
+  },
   async claim(householdId) {
     const rows = check(await supabase.rpc('claim_notifications', { p_household_id: householdId })) as Array<Record<string, string | null>>
     return (rows ?? []).map((r) => ({

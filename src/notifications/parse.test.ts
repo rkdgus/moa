@@ -145,8 +145,8 @@ test('KakaoTalk title (card company) is never used as the merchant', () => {
 // 실제 캡처: 삼성카드 카톡 알림톡은 '승인' 대신 "전자상거래이용"처럼 '…이용'으로 온다
 test('Samsung Kakao alimtalk with "…이용" instead of 승인', () => {
   const k = (body: string, postedAt: string) => parseNotification(raw({ packageName: 'com.kakao.talk', title: '삼성카드', body, postedAt }))
-  expect(k('삼성카드 유*영님 전자상거래이용\n12/18 18:25 쿠팡 13,900원', '2026-12-18T09:25:10Z')).toMatchObject({
-    kind: 'approval', issuer: 'samsung', amount: 13900, merchant: '쿠팡', approvedAt: '2026-12-18T09:25:00.000Z', last4: null,
+  expect(k('삼성카드 유*영님 전자상거래이용\n12/18 18:25 11번가 13,900원', '2026-12-18T09:25:10Z')).toMatchObject({
+    kind: 'approval', issuer: 'samsung', amount: 13900, merchant: '11번가', approvedAt: '2026-12-18T09:25:00.000Z', last4: null,
   })
   expect(k('삼성카드 유*영님 전자상거래이용\n12/16 12:11 네이버파이낸\n19,600원', '2026-12-16T03:11:10Z')).toMatchObject({
     kind: 'approval', issuer: 'samsung', amount: 19600, merchant: '네이버파이낸',
@@ -168,4 +168,11 @@ test('NH card app: a point-earning line ("적립 예정") does not make a paymen
     .toMatchObject({ kind: 'approval', amount: 11800 })
   // 진짜 예정·청구 안내는 여전히 버린다
   expect(parseNotification(raw({ packageName: 'nh.smart.card', title: 'NH농협카드', body: '12/25 결제예정금액 320,000원 이용해 주셔서 감사합니다' })).kind).toBe('ignored')
+})
+
+test('Coupang payments and their cancels are not recorded', () => {
+  const k = (body: string) => parseNotification(raw({ packageName: 'com.kakao.talk', title: '삼성카드', body, postedAt: '2026-12-18T09:25:10Z' }))
+  expect(k('삼성카드 유*영님 전자상거래이용\n12/18 18:25 쿠팡 13,900원')).toMatchObject({ kind: 'ignored', reason: '쿠팡 결제 제외' })
+  expect(parseNotification(raw({ packageName: 'kr.co.samsungcard.mpocket', body: '삼성카드(5678)취소 홍*동\n13,900원 일시불\n12/18 19:00 쿠팡(주)' }))).toMatchObject({ kind: 'ignored' })
+  expect(k('삼성카드 유*영님 전자상거래이용\n12/18 18:25 GS25 3,000원')).toMatchObject({ kind: 'approval' })
 })

@@ -28,11 +28,11 @@ test('NH-style withdrawal with 원', () => {
   expect(r).toMatchObject({ kind: 'withdrawal', bank: 'nh', amount: 35000, counterparty: '관리비' })
 })
 
-test('Toss / KakaoBank chat-style messages', () => {
+test('Toss chat-style messages', () => {
   expect(parseBankNotification(raw({ packageName: 'viva.republica.toss', title: '입금', body: '홍길동님이 30,000원을 보냈어요' })))
     .toMatchObject({ kind: 'deposit', bank: 'toss', amount: 30000, counterparty: '홍길동' })
-  expect(parseBankNotification(raw({ packageName: 'com.kakaobank.channel', title: '입출금 알림', body: '김철수님에게 12,000원 출금' })))
-    .toMatchObject({ kind: 'withdrawal', bank: 'kakaobank', amount: 12000, counterparty: '김철수' })
+  expect(parseBankNotification(raw({ packageName: 'viva.republica.toss', title: '입출금 알림', body: '김철수님에게 12,000원 출금' })))
+    .toMatchObject({ kind: 'withdrawal', bank: 'toss', amount: 12000, counterparty: '김철수' })
 })
 
 test('bank 알림톡 on KakaoTalk is read by the bank name in the title', () => {
@@ -94,4 +94,9 @@ test('loan repayment and other "coming up" notices are not money moving yet', ()
   expect(b('KB국민은행', '대출이자 연체 안내 미납금액 32,000원')).toMatchObject({ kind: 'ignored' })
   // 실제로 빠져나간 원리금은 그대로 기록한다
   expect(b('KB국민은행', '[KB]12/31 09:00 123-***-456 출금 523,400 대출원리금 잔액1,000,000')).toMatchObject({ kind: 'withdrawal', amount: 523400 })
+})
+
+test('KakaoBank notices are not recorded at all (app or KakaoTalk)', () => {
+  expect(parseBankNotification(raw({ packageName: 'com.kakaobank.channel', title: '카카오뱅크', body: '홍길동님이 50,000원을 보냈어요' }))).toMatchObject({ kind: 'ignored', reason: '카카오뱅크 제외' })
+  expect(parseBankNotification(raw({ packageName: 'com.kakao.talk', title: '카카오뱅크', body: '출금 12,000원 체크카드 GS25' }))).toMatchObject({ kind: 'ignored', reason: '카카오뱅크 제외' })
 })

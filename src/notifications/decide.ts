@@ -86,7 +86,8 @@ export function decide(parsed: ParseResult, raw: RawNotification, recent: Existi
 
   // 금액 비교: 원화가 있으면 원화(할부는 총액), 외화만 있으면 원래 금액
   const sameAmount = (e: ExistingTx) =>
-    parsed.amount !== null ? totalOf(e) === parsed.amount : e.amount === null && e.originalAmount === parsed.originalAmount
+    // 외화는 원래 통화 금액으로 비교한다 (원화 금액은 환율로 채운 추정치라)
+    parsed.amount !== null ? totalOf(e) === parsed.amount : e.originalAmount != null && e.originalAmount === parsed.originalAmount
 
   if (parsed.kind === 'cancel') {
     const matches = recent
